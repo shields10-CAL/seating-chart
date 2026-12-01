@@ -2576,7 +2576,7 @@ body.sidebar-focus .schedule-mode,
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  margin-top: 24px;
+  margin-top: 12px;
 }
 .timer-presets button,
 .timer-running-actions button {
@@ -2609,28 +2609,56 @@ body.sidebar-focus .schedule-mode,
   height: 30px;
   fill: currentColor;
 }
-.timer-progress-ring {
-  --timer-progress: 0deg;
-  position: relative;
-  width: min(62%, 390px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: conic-gradient(#0b57d0 var(--timer-progress), #c8dcff 0);
-}
-.timer-progress-ring::after {
-  content: "";
-  position: absolute;
-  inset: 12px;
-  border-radius: 50%;
-  background: #e6efff;
+.timer-running-display {
+  width: 88%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 .timer-running-time {
-  position: relative;
-  z-index: 1;
-  font-size: clamp(3rem, min(6vw, 8vh), 5.5rem);
-  font-weight: 500;
+  font-size: 4rem;
+  font-size: clamp(3rem, min(8vw, 12vh), 8rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+.timer-progress {
+  width: 100%;
+  height: 14px;
+  margin-top: 14px;
+  background: #c8dcff;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.timer-progress-fill {
+  width: 100%;
+  height: 100%;
+  background: #0b57d0;
+  border-radius: 999px;
+  transition: width 200ms linear;
+}
+.timer-input-hint {
+  font-size: .85rem;
+  color: #405778;
+  margin-top: 5px;
+}
+#timerToggleBtn svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.timer-running-actions button:disabled {
+  opacity: .45;
+  cursor: default;
 }
 .timer-running-actions {
   width: 100%;
@@ -2645,8 +2673,12 @@ body.sidebar-focus .schedule-mode,
   min-height: 60px;
 }
 .timer-running-actions button:first-child {
+  background: #0b57d0;
+  color: #fff;
+}
+.timer-running-actions button:focus-visible {
   outline: 3px solid #2b6fe9;
-  outline-offset: -3px;
+  outline-offset: 2px;
 }
 
 /* Public board and signed-in focus view now use the same dimensions. */

@@ -22,7 +22,8 @@
     timerInput: $('#timerInput'),
     timerStartBtn: $('#timerStartBtn'),
     timerRemaining: $('#timerRemaining'),
-    timerProgressRing: $('#timerProgressRing'),
+    timerProgress: $('#timerProgress'),
+    timerProgressFill: $('#timerProgressFill'),
     timerPauseBtn: $('#timerPauseBtn'),
     timerPauseIcon: $('#timerPauseIcon'),
     timerResetBtn: $('#timerResetBtn'),
@@ -36,6 +37,7 @@
   let timerEndAt = null;
   let timerRunning = false;
   let timerCompleted = false;
+  let timerStarted = false;
 
   function ensureAudio() {
     if (audioContext) return audioContext;
@@ -109,29 +111,30 @@
     }
 
     els.timerRemaining.textContent = formatTimer(timerRemainingSeconds);
-    els.timerInput.value = formatTimer(timerRemainingSeconds);
-
     const total = Math.max(1, timerDurationSeconds);
-    const progress = Math.max(0, Math.min(1, (total - timerRemainingSeconds) / total));
-    els.timerProgressRing.style.setProperty('--timer-progress', `${progress * 360}deg`);
+    const progress = Math.max(0, Math.min(100, timerRemainingSeconds / total * 100));
+    els.timerProgressFill.style.width = `${progress}%`;
+    els.timerProgress.setAttribute('aria-valuenow', String(Math.round(progress)));
 
-    els.timerSetup.hidden = timerRunning || timerRemainingSeconds !== timerDurationSeconds || timerCompleted;
+    els.timerSetup.hidden = timerStarted;
     els.timerRunning.hidden = !els.timerSetup.hidden;
     els.timerPauseIcon.textContent = timerRunning ? 'Ⅱ' : '▶';
     els.timerPauseBtn.setAttribute('aria-label', timerRunning ? 'Pause timer' : 'Resume timer');
+    els.timerPauseBtn.disabled = timerCompleted;
   }
 
   function startTimer() {
     unlockAudio();
+    if (timerStarted) return;
     const parsed = parseTimer(els.timerInput.value);
-    if (parsed > 0 && !timerRunning && timerRemainingSeconds === timerDurationSeconds && !timerCompleted) {
-      timerDurationSeconds = parsed;
-      timerRemainingSeconds = parsed;
+    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+      els.timerInput.focus();
+      return;
     }
-    if (timerRemainingSeconds <= 0) {
-      timerDurationSeconds = parsed || 300;
-      timerRemainingSeconds = timerDurationSeconds;
-    }
+    timerDurationSeconds = parsed;
+    timerRemainingSeconds = parsed;
+    els.timerInput.value = formatTimer(parsed);
+    timerStarted = true;
     timerCompleted = false;
     timerEndAt = Date.now() + timerRemainingSeconds * 1000;
     timerRunning = true;
@@ -156,7 +159,9 @@
     timerRunning = false;
     timerEndAt = null;
     timerCompleted = false;
+    timerStarted = false;
     timerRemainingSeconds = timerDurationSeconds;
+    els.timerInput.value = formatTimer(timerDurationSeconds);
     syncTimerDisplay();
   }
 
@@ -164,10 +169,11 @@
     const add = Math.max(0, Number(seconds) || 0);
     if (!add) return;
     const parsed = parseTimer(els.timerInput.value);
-    const base = parsed || timerRemainingSeconds || timerDurationSeconds;
+    const base = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
     timerDurationSeconds = base + add;
     timerRemainingSeconds = timerDurationSeconds;
     timerCompleted = false;
+    els.timerInput.value = formatTimer(timerDurationSeconds);
     if (timerRunning) timerEndAt = Date.now() + timerRemainingSeconds * 1000;
     syncTimerDisplay();
   }
@@ -247,15 +253,13 @@
   $$('[data-add-timer]').forEach(button => {
     button.addEventListener('click', () => addTimerSeconds(button.dataset.addTimer));
   });
-  els.timerInput.addEventListener('change', () => {
-    const parsed = parseTimer(els.timerInput.value);
-    if (parsed > 0 && !timerRunning) {
-      timerDurationSeconds = parsed;
-      timerRemainingSeconds = parsed;
-      timerCompleted = false;
-      syncTimerDisplay();
-    } else {
-      els.timerInput.value = formatTimer(timerRemainingSeconds);
+  els.timerInput.addEventListener('focus', () => {
+    els.timerInput.select();
+  });
+  els.timerInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      startTimer();
     }
   });
 
