@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#f6f7fb" />
   <title>Classroom Seating Chart</title>
-  <link rel="stylesheet" href="/static/styles.css?v=2.13.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.15.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -55,10 +55,9 @@
         </span>
       </button>
 
-      <button class="projector-button" id="sidebarFocusBtn" type="button" aria-pressed="false">
-        <svg class="focus-expand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3Zm-2-4h2V7h3V5H5v5Zm12 7h-3v2h5v-5h-2v3Zm-3-12v2h3v3h2V5h-5Z"/></svg>
-        <svg class="focus-collapse-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h3v3h2v-5H5v2Zm3-8H5v2h5V5H8v3Zm6 11h2v-3h3v-2h-5v5Zm2-11V5h-2v5h5V8h-3Z"/></svg>
-        <span id="sidebarFocusLabel">Full-screen info</span>
+      <button class="projector-button" id="launchDashboardBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7h-2V6.41l-9.29 9.3-1.42-1.42L17.59 5H14V3ZM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg>
+        <span>Launch dashboard</span>
       </button>
 
       <div class="sidebar-spacer"></div>
@@ -268,6 +267,10 @@
           </div>
           <div class="rules-list" id="buddyRulesList"></div>
         </section>
+        <section class="dashboard-section">
+          <div class="section-title-row"><div><h3>Shuffle diagnostics</h3><p>Download the last 30 shuffle or manual-move events for this class. Student names are omitted; roster positions are used as aliases.</p></div></div>
+          <button class="outlined-button" id="exportShuffleLogBtn" type="button">Download shuffle log (JSON)</button>
+        </section>
 
       </div>
     </form>
@@ -372,7 +375,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/info-core.js?v=2.13.0"></script>
-  <script src="/static/app.js?v=2.13.0"></script>
+  <script src="/static/info-core.js?v=2.15.0"></script>
+  <script src="/static/app.js?v=2.15.0"></script>
 </body>
 </html>

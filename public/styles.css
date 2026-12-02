@@ -2806,3 +2806,6 @@ body.sidebar-focus .schedule-mode,
   .public-dashboard-board.quadrant-layout .public-timer-card { order: 3; }
   .public-dashboard-board.quadrant-layout .quadrant-countdown-card { order: 4; min-height: 220px; }
 }
+
+#timerResetBtn { display: flex; align-items: center; justify-content: center; }
+#timerResetBtn svg { display: block; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }

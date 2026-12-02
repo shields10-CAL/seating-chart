@@ -67,11 +67,11 @@
     const context = ensureAudio();
     if (!context || context.state !== 'running') return;
     const start = context.currentTime;
-    [0, 0.13].forEach((offset, index) => {
+    [0, 0.38, 0.76, 0.89].forEach((offset, index) => {
       const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(index === 0 ? 880 : 1175, start + offset);
+      oscillator.frequency.setValueAtTime(index === 3 ? 1175 : 880, start + offset);
       gain.gain.setValueAtTime(0.0001, start + offset);
       gain.gain.exponentialRampToValueAtTime(0.18, start + offset + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.17);

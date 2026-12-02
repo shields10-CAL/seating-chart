@@ -62,8 +62,8 @@
     sidebarResizer: $('#sidebarResizer'),
     sidebarCollapseBtn: $('#sidebarCollapseBtn'),
     sidebarRevealBtn: $('#sidebarRevealBtn'),
-    sidebarFocusBtn: $('#sidebarFocusBtn'),
-    sidebarFocusLabel: $('#sidebarFocusLabel'),
+    launchDashboardBtn: $('#launchDashboardBtn'),
+    exportShuffleLogBtn: $('#exportShuffleLogBtn'),
     scheduleStatus: $('#scheduleStatus'),
     scheduleTime: $('#scheduleTime'),
     scheduleRemaining: $('#scheduleRemaining'),
@@ -277,7 +277,8 @@
         separationPool: legacySeparationPool,
         separationGroups,
         buddyGroups,
-        tableHistory
+        tableHistory,
+        shuffleLog: Array.isArray(value.shuffleLog) ? value.shuffleLog.filter(entry => entry && typeof entry === 'object').slice(-30) : []
       };
     }
 
@@ -941,6 +942,7 @@
     els.makeIndependentChartBtn.disabled = !hasClass || !linked;
     els.importCsvBtn.disabled = !hasClass;
     els.downloadCsvTemplateBtn.disabled = !hasClass;
+    els.exportShuffleLogBtn.disabled = !hasClass || !(cls.shuffleLog || []).length;
 
     for (const input of els.seatColorStyleInputs || []) {
       input.checked = input.value === state.displaySettings.colorStyle;
@@ -1021,6 +1023,7 @@
     syncLegacySeparationPool(cls);
     cls.buddyGroups = (cls.buddyGroups || []).map(group => group.filter(id => id !== studentId)).filter(group => group.length >= 2);
     delete cls.tableHistory?.[studentId];
+    cls.shuffleLog = []; // Roster-position aliases must not span roster changes.
     repairSeats(cls);
     saveState();
     renderAll();
@@ -1526,6 +1529,7 @@
     cls.separationGroups = pool.size >= 2 ? [[...pool]] : [];
     cls.buddyGroups = [];
     cls.tableHistory = {};
+    cls.shuffleLog = [];
     saveState();
     renderAll();
     renderDashboard();
@@ -1826,7 +1830,8 @@
     candidates.sort((a, b) => b.novelty - a.novelty);
     const best = candidates[0].novelty;
     const fuzzy = candidates.filter(candidate => candidate.novelty >= best - 4).slice(0, 16);
-    return fuzzy[Math.floor(randomFloat() * fuzzy.length)] || candidates[0];
+    const chosen = fuzzy[Math.floor(randomFloat() * fuzzy.length)] || candidates[0];
+    return { ...chosen, candidateCount: candidates.length, finalistCount: fuzzy.length, bestNovelty: best };
   }
 
   function seatingRulesSatisfied(cls, placements) {
@@ -1868,8 +1873,10 @@
       return;
     }
 
+    const before = captureShuffleSnapshot(cls);
     student.seat = Number(targetSeat);
     if (occupant) occupant.seat = oldSeat;
+    appendShuffleLog(cls, { event: 'manual-move', at: new Date().toISOString(), before, after: captureShuffleSnapshot(cls) });
     saveState();
     renderTables();
     if (els.dashboardDialog.open) renderDashboard();
@@ -1968,11 +1975,44 @@
     }, 700);
   }
 
+  // Diagnostic snapshots contain only roster-position aliases and numeric seat geometry.
+  function captureShuffleSnapshot(cls, placements) {
+    const alias = new Map(cls.students.map((student, index) => [student.id, 'S' + (index + 1)]));
+    return {
+      students: cls.students.map(student => ({
+        student: alias.get(student.id),
+        fixed: Boolean(student.fixed),
+        seat: placements ? placements.get(student.id) ?? null : student.seat ?? null,
+        table: validSeat(placements ? placements.get(student.id) : student.seat, cls)
+          ? String(tableKeyForSeat(cls, placements ? placements.get(student.id) : student.seat)) : null
+      })),
+      seats: layoutSeatInfos(cls).map(info => ({ seat: info.number, table: String(tableKeyForSeat(cls, info.number)), row: info.row, column: info.column })),
+      buddyGroups: (cls.buddyGroups || []).map(group => group.map(id => alias.get(id)).filter(Boolean)),
+      separationGroups: separationGroupsForClass(cls).map(group => group.map(id => alias.get(id)).filter(Boolean))
+    };
+  }
+
+  function appendShuffleLog(cls, entry) {
+    cls.shuffleLog = [...(Array.isArray(cls.shuffleLog) ? cls.shuffleLog : []), entry].slice(-30);
+  }
+
+  function exportShuffleLog() {
+    const cls = activeClass();
+    if (!cls || !cls.shuffleLog?.length) return showToast('No shuffle diagnostics yet.');
+    downloadBlob(JSON.stringify({ format: 1, algorithm: '2.15.0', entries: cls.shuffleLog }, null, 2), 'shuffle-diagnostics.json', 'application/json');
+  }
+
   function shuffleSeats() {
     const cls = activeClass();
     if (!cls?.students.length) return showToast('Import some students before shuffling.');
+    const before = captureShuffleSnapshot(cls);
     const result = findValidShuffle(cls);
-    if (result.error || !result.placements) return showToast(result.error || 'Could not create a valid shuffle.', 5000);
+    if (result.error || !result.placements) {
+      appendShuffleLog(cls, { event: 'failed-shuffle', at: new Date().toISOString(), before });
+      saveState();
+      if (els.dashboardDialog.open) renderDashboard();
+      return showToast(result.error || 'Could not create a valid shuffle.', 5000);
+    }
 
     clearTimeout(shuffleTimer);
     els.shuffleBtn.disabled = true;
@@ -1984,6 +2024,9 @@
         if (seat) student.seat = seat;
       });
       recordTableHistory(cls);
+      appendShuffleLog(cls, { event: 'shuffle', at: new Date().toISOString(), before,
+        after: captureShuffleSnapshot(cls), candidateCount: result.candidateCount,
+        finalistCount: result.finalistCount, novelty: result.novelty, bestNovelty: result.bestNovelty });
       saveState();
       document.body.classList.remove('is-shuffling');
       els.shuffleBtn.disabled = false;
@@ -2265,27 +2308,6 @@
     if (persist) saveState();
   }
 
-  function updateSidebarFocusButton(enabled) {
-    els.sidebarFocusBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-    els.sidebarFocusLabel.textContent = enabled ? 'Exit full-screen info' : 'Full-screen info';
-  }
-
-  async function setSidebarFocus(enabled) {
-    document.body.classList.toggle('sidebar-focus', enabled);
-    if (enabled) document.body.classList.remove('sidebar-collapsed');
-    else applySidebarVisibility();
-    updateSidebarFocusButton(enabled);
-    if (enabled) {
-      try {
-        if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-      } catch (error) {
-        // The app-level full-screen layout still works when browser fullscreen is unavailable.
-      }
-    } else if (document.fullscreenElement && document.exitFullscreen) {
-      try { await document.exitFullscreen(); } catch (error) { /* no-op */ }
-    }
-  }
-
   let sidebarDragStartX = 0;
   let sidebarDragStartWidth = 0;
   els.sidebarResizer.addEventListener('pointerdown', event => {
@@ -2319,16 +2341,8 @@
     window.location.replace('/login');
   });
 
-  els.sidebarFocusBtn.addEventListener('click', () => setSidebarFocus(!document.body.classList.contains('sidebar-focus')));
-  document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement && document.body.classList.contains('sidebar-focus')) {
-      document.body.classList.remove('sidebar-focus');
-      updateSidebarFocusButton(false);
-    }
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && document.body.classList.contains('sidebar-focus') && !document.fullscreenElement) setSidebarFocus(false);
-  });
+  els.launchDashboardBtn.addEventListener('click', () => window.open('/dashboard', '_blank', 'noopener,noreferrer'));
+  els.exportShuffleLogBtn.addEventListener('click', exportShuffleLog);
 
   els.attendanceReminder.addEventListener('click', dismissAttendanceReminder);
   document.addEventListener('pointerdown', unlockAttendanceAudio, { once: true, passive: true });
