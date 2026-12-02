@@ -2745,3 +2745,64 @@ body.sidebar-focus .schedule-mode,
 .public-timer-card [hidden] {
   display: none !important;
 }
+
+/* Public dashboard layout selector and four-tile view. */
+.public-dashboard-board [hidden] { display: none !important; }
+#layoutToggleBtn svg, .day-tile-switch svg {
+  display: block; width: 24px; height: 24px; fill: none;
+  stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.dashboard-layout-menu {
+  position: absolute; top: 54px; right: 0; width: 210px;
+  padding: 8px; background: #fff; color: #172b45;
+  border: 1px solid #d5dce5; border-radius: 14px;
+  box-shadow: 0 6px 22px rgba(0,0,0,.15);
+}
+.dashboard-layout-menu button {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 10px; border: 0; border-radius: 8px; background: transparent;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.dashboard-layout-menu button[aria-pressed="true"] { background: #e6efff; font-weight: 700; }
+.layout-mini { display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); width: 36px; height: 26px; gap: 3px; flex: none; }
+.layout-mini i { background: #a9c5f5; border-radius: 3px; }
+.classic-mini i:first-child { grid-column: 1 / -1; }
+.public-dashboard-board.quadrant-layout { grid-template-rows: minmax(0,1fr) minmax(0,1fr); }
+.public-dashboard-board.quadrant-layout .clock-card { grid-column: 1; grid-row: 1; }
+.public-dashboard-board.quadrant-layout .clock-time {
+  font-size: 4.5rem; font-size: clamp(3rem, min(8vw, 13vh), 9rem);
+}
+.public-dashboard-board.quadrant-layout .schedule-card { grid-column: 2; grid-row: 1; }
+.public-dashboard-board.quadrant-layout .schedule-card .schedule-remaining { display: none; }
+.public-dashboard-board.quadrant-layout .schedule-card .schedule-time {
+  order: 2; font-size: 4rem; font-size: clamp(2.4rem, min(7vw, 11vh), 8rem);
+  line-height: 1.05; overflow-wrap: break-word;
+}
+.public-dashboard-board.quadrant-layout .schedule-card .schedule-status { order: 1; }
+.public-dashboard-board.quadrant-layout .schedule-card .schedule-mode { order: 3; }
+.public-dashboard-board.quadrant-layout .day-card,
+.public-dashboard-board.quadrant-layout .public-timer-card { grid-column: 1; grid-row: 2; }
+.public-dashboard-board.quadrant-layout .day-card { position: relative; }
+.day-tile-switch {
+  position: absolute; top: 12px; right: 14px; width: 44px; height: 44px;
+  background: rgba(255,255,255,.8); color: #172b45;
+}
+.timer-ab-symbol { font-size: .95rem; font-weight: 800; white-space: nowrap; }
+.quadrant-countdown-card {
+  grid-column: 2; grid-row: 2; min-width: 0; min-height: 0;
+  padding: clamp(22px, 2.8vw, 44px); border-radius: clamp(22px, 2.5vw, 36px);
+  display: flex; flex-direction: column; justify-content: center; overflow: hidden;
+}
+.quadrant-countdown-value {
+  font-size: 4rem; font-size: clamp(3rem, min(9vw, 13vh), 9rem);
+  font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em; margin-top: 12px;
+}
+.quadrant-countdown-detail { font-size: clamp(1rem, 2vw, 1.8rem); margin-top: 10px; }
+@media (max-width: 760px) {
+  .public-dashboard-board.quadrant-layout .clock-card { order: 1; }
+  .public-dashboard-board.quadrant-layout .schedule-card { order: 2; }
+  .public-dashboard-board.quadrant-layout .day-card,
+  .public-dashboard-board.quadrant-layout .public-timer-card { order: 3; }
+  .public-dashboard-board.quadrant-layout .quadrant-countdown-card { order: 4; min-height: 220px; }
+}

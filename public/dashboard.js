@@ -15,6 +15,12 @@
     scheduleModeLabel: $('#scheduleModeLabel'),
     scheduleSwapBtn: $('#scheduleSwapBtn'),
     timerToggleBtn: $('#timerToggleBtn'),
+    layoutToggleBtn: $('#layoutToggleBtn'),
+    layoutMenu: $('#layoutMenu'),
+    dayTimerBtn: $('#dayTimerBtn'),
+    quadrantCountdownCard: $('#quadrantCountdownCard'),
+    quadrantCountdownValue: $('#quadrantCountdownValue'),
+    quadrantCountdownDetail: $('#quadrantCountdownDetail'),
     timerCard: $('#timerCard'),
     timerCloseBtn: $('#timerCloseBtn'),
     timerSetup: $('#timerSetup'),
@@ -38,6 +44,7 @@
   let timerRunning = false;
   let timerCompleted = false;
   let timerStarted = false;
+  let dashboardLayout = 'classic';
 
   function ensureAudio() {
     if (audioContext) return audioContext;
@@ -97,6 +104,29 @@
     els.board.classList.toggle('timer-visible', show);
     els.timerToggleBtn.setAttribute('aria-pressed', show ? 'true' : 'false');
     els.timerToggleBtn.setAttribute('aria-label', show ? 'Hide timer' : 'Show timer');
+    const quadrant = dashboardLayout === 'quadrant';
+    els.dayCard.hidden = quadrant && show;
+    els.dayTimerBtn.hidden = !quadrant;
+    els.timerToggleBtn.hidden = quadrant;
+    els.quadrantCountdownCard.hidden = !quadrant;
+    els.scheduleSwapBtn.hidden = quadrant;
+    $('.timer-close-symbol').hidden = quadrant;
+    $('.timer-ab-symbol').hidden = !quadrant;
+    els.timerCloseBtn.setAttribute('aria-label', quadrant ? 'Show A/B day' : 'Hide timer');
+    els.timerCloseBtn.title = quadrant ? 'Show A/B day' : 'Hide timer';
+  }
+
+  function setLayout(layout) {
+    dashboardLayout = layout === 'quadrant' ? 'quadrant' : 'classic';
+    els.board.classList.toggle('quadrant-layout', dashboardLayout === 'quadrant');
+    $('[data-dashboard-layout]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.dashboardLayout === dashboardLayout)));
+    setTimerVisible(!els.timerCard.hidden);
+    try { localStorage.setItem('cal-dashboard-layout', dashboardLayout); } catch {}
+  }
+
+  function setLayoutMenu(open) {
+    els.layoutMenu.hidden = !open;
+    els.layoutToggleBtn.setAttribute('aria-expanded', String(open));
   }
 
   function syncTimerDisplay(now = Date.now()) {
@@ -203,6 +233,9 @@
     els.scheduleTime.textContent = snapshot.scheduleTime;
     els.scheduleRemaining.textContent = snapshot.scheduleRemaining;
     els.scheduleModeLabel.textContent = snapshot.scheduleModeLabel;
+    const hasCountdown = Number.isFinite(snapshot.secondsLeft);
+    els.quadrantCountdownValue.textContent = hasCountdown ? formatTimer(snapshot.secondsLeft) : '—';
+    els.quadrantCountdownDetail.textContent = hasCountdown ? snapshot.scheduleStatus : snapshot.scheduleRemaining || snapshot.scheduleStatus;
 
     if (Number.isFinite(snapshot.secondsLeft)) {
       const mins = Math.floor(snapshot.secondsLeft / 60);
@@ -242,11 +275,34 @@
     try { localStorage.setItem('cal-dashboard-schedule-swapped', swapped ? '1' : '0'); } catch {}
   });
 
+  els.layoutToggleBtn.addEventListener('click', () => setLayoutMenu(els.layoutMenu.hidden));
+  $('[data-dashboard-layout]').forEach(button => button.addEventListener('click', () => {
+    setLayout(button.dataset.dashboardLayout);
+    setLayoutMenu(false);
+    els.layoutToggleBtn.focus();
+  }));
+  document.addEventListener('click', event => {
+    if (!els.layoutMenu.hidden && !els.layoutMenu.contains(event.target) && !els.layoutToggleBtn.contains(event.target)) setLayoutMenu(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !els.layoutMenu.hidden) {
+      setLayoutMenu(false);
+      els.layoutToggleBtn.focus();
+    }
+  });
+  els.dayTimerBtn.addEventListener('click', () => {
+    unlockAudio();
+    setTimerVisible(true);
+    els.timerCloseBtn.focus();
+  });
   els.timerToggleBtn.addEventListener('click', () => {
     unlockAudio();
     setTimerVisible(els.timerCard.hidden);
   });
-  els.timerCloseBtn.addEventListener('click', () => setTimerVisible(false));
+  els.timerCloseBtn.addEventListener('click', () => {
+    setTimerVisible(false);
+    (dashboardLayout === 'quadrant' ? els.dayTimerBtn : els.timerToggleBtn).focus();
+  });
   els.timerStartBtn.addEventListener('click', startTimer);
   els.timerPauseBtn.addEventListener('click', toggleTimerPause);
   els.timerResetBtn.addEventListener('click', resetTimer);
@@ -269,6 +325,8 @@
     els.scheduleSwapBtn.setAttribute('aria-pressed', swapped ? 'true' : 'false');
   } catch {}
 
+  try { dashboardLayout = localStorage.getItem('cal-dashboard-layout') || 'classic'; } catch {}
+  setLayout(dashboardLayout);
   setTimerVisible(false);
   syncTimerDisplay();
   loadConfig();
