@@ -119,7 +119,7 @@
   function setLayout(layout) {
     dashboardLayout = layout === 'quadrant' ? 'quadrant' : 'classic';
     els.board.classList.toggle('quadrant-layout', dashboardLayout === 'quadrant');
-    $('[data-dashboard-layout]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.dashboardLayout === dashboardLayout)));
+    $$('[data-dashboard-layout]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.dashboardLayout === dashboardLayout)));
     setTimerVisible(!els.timerCard.hidden);
     try { localStorage.setItem('cal-dashboard-layout', dashboardLayout); } catch {}
   }
@@ -276,7 +276,7 @@
   });
 
   els.layoutToggleBtn.addEventListener('click', () => setLayoutMenu(els.layoutMenu.hidden));
-  $('[data-dashboard-layout]').forEach(button => button.addEventListener('click', () => {
+  $$('[data-dashboard-layout]').forEach(button => button.addEventListener('click', () => {
     setLayout(button.dataset.dashboardLayout);
     setLayoutMenu(false);
     els.layoutToggleBtn.focus();
