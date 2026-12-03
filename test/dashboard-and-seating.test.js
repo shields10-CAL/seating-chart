@@ -67,3 +67,55 @@ test('dashboard starts, switches layouts and resets timer on close without overw
   get('dayTimerBtn').handlers.click();
   assert.equal(get('timerInput').value,'2:30');
 });
+
+async function verifyMusicDashboard(js,html) {
+  const map=new Map(), handlers={}, intervals=[], saved=new Map();
+  const make=id=>({id,hidden:false,value:id==='timerInput'?'5:00':'',textContent:'',dataset:{},attrs:{},handlers:{},classList:{set:new Set(),toggle(k,on){if(on===undefined)on=!this.set.has(k);on?this.set.add(k):this.set.delete(k);return on},contains(k){return this.set.has(k)}},style:{setProperty(){}},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,v){this.handlers[k]=v},focus(){},select(){},contains(){return false}});
+  const get=id=>{if(!map.has(id))map.set(id,make(id));return map.get(id)};
+  const check=(condition,message)=>{if(!condition)throw new Error(message)};
+  for(const m of html.matchAll(/id="([\w-]+)"([^>]*?)>/g))get(m[1]).hidden=/\bhidden\b/.test(m[2]);
+  const layouts=['classic','quadrant'].map(k=>({...make(k),dataset:{dashboardLayout:k}}));
+  const doc={querySelector:s=>get(s.startsWith('#')?s.slice(1):s),querySelectorAll:s=>s.includes('data-dashboard-layout')?layouts:[],addEventListener(k,fn){(handlers[k]||=[]).push(fn)},hidden:false,title:''};
+  let player,options;
+  class MockPlayer {
+    constructor(id,opts){player=this;options=opts;this.volume=100;this.muted=false;this.state=-1;this.destroyed=false}
+    setVolume(n){this.volume=n}
+    getVolume(){return this.volume}
+    mute(){this.muted=true}
+    unMute(){this.muted=false}
+    isMuted(){return this.muted}
+    getPlayerState(){return this.state}
+    playVideo(){this.state=1;options.events.onStateChange({target:this,data:1})}
+    pauseVideo(){this.state=2;options.events.onStateChange({target:this,data:2})}
+    destroy(){this.destroyed=true}
+  }
+  const win={YT:{Player:MockPlayer,PlayerState:{PLAYING:1,BUFFERING:3}}};
+  const storage={getItem(k){return saved.get(k)??null},setItem(k,v){saved.set(k,v)}};
+  new Function('document','window','localStorage','fetch','setInterval','location',js)(doc,win,storage,()=>Promise.resolve({ok:true,json:async()=>({schoolConfig:null})}),(fn,ms)=>intervals.push({fn,ms}),{origin:'https://example.test'});
+  await get('musicToggleBtn').handlers.click();
+  options.events.onReady({target:player});
+  check(player.state===1 && get('musicToggleBtn').classList.contains('music-playing'),'start and pill');
+  get('musicVolume').value='35';
+  get('musicVolume').handlers.input();
+  check(player.volume===35 && !player.muted && get('musicVolumeValue').textContent==='35%','volume');
+  get('musicVolume').value='0';
+  get('musicVolume').handlers.input();
+  check(player.muted && player.volume===0,'mute at zero');
+  get('musicMuteBtn').handlers.click();
+  check(!player.muted && player.volume===35,'restore audible volume');
+  player.setVolume(62);
+  intervals.find(x=>x.ms===1000).fn();
+  check(get('musicVolume').value==='62' && saved.get('cal-dashboard-music-volume')==='62','native player volume sync');
+  doc.hidden=true;handlers.visibilitychange.forEach(fn=>fn());
+  check(player.state===2 && !player.destroyed && !get('musicPanel').hidden,'pause when hidden without destruction');
+  doc.hidden=false;handlers.visibilitychange.forEach(fn=>fn());
+  check(player.state===1 && get('musicToggleBtn').classList.contains('music-playing'),'resume when visible');
+  player.pauseVideo();
+  doc.hidden=true;handlers.visibilitychange.forEach(fn=>fn());
+  doc.hidden=false;handlers.visibilitychange.forEach(fn=>fn());
+  check(player.state===2,'respect manual pause');
+  await get('musicToggleBtn').handlers.click();
+  check(player.destroyed && get('musicPanel').hidden && !get('musicToggleBtn').classList.contains('music-playing'),'stop and collapse');
+}
+
+test('music volume, mute and visible-player lifecycle', async () => verifyMusicDashboard(source('dashboard.js'),source('dashboard.html')));
