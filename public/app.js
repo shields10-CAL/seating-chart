@@ -2327,7 +2327,7 @@
   $('#fillLastSeatList').addEventListener('change', event => {
     const cls = activeClass();
     if (!cls || !event.target.matches('[data-fill-last-seat]')) return;
-    cls.fillLastSeats = $('[data-fill-last-seat]:checked', $('#fillLastSeatList')).map(input => Number(input.dataset.fillLastSeat));
+    cls.fillLastSeats = $$('[data-fill-last-seat]:checked', $('#fillLastSeatList')).map(input => Number(input.dataset.fillLastSeat));
     saveState();
   });
   $('#studentNameDisplay').addEventListener('change', event => {

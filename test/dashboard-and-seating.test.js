@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+const source = name => readFileSync(new URL('../public/' + name, import.meta.url),'utf8');
+
+test('school-wide override expires on next Pacific school date', () => {
+  const window = {};
+  new Function('window',source('info-core.js'))(window);
+  const now = new Date('2026-12-03T18:00:00Z'), next = new Date('2026-12-04T18:00:00Z');
+  const key = date => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+  const entries = [{start:'00:00',end:'23:59',slot:1}];
+  const config = {calendarConfigured:true,bellConfigured:true,calendar:{[key(now)]:{dayType:'A',status:'school',schedule:'auto'},[key(next)]:{dayType:'B',status:'school',schedule:'auto'}},bellSchedules:{regular:entries,allPeriodsLateStart:entries},specialScheduleOverride:{date:'2026-12-03',key:'allPeriodsLateStart'},lateStartDays:[]};
+  assert.equal(window.CALInfo.scheduleForNow(config,{},now).key,'allPeriodsLateStart');
+  assert.equal(window.CALInfo.scheduleForNow(config,{},next).key,'regular');
+  assert.ok(!window.CALInfo.snapshot(config,{},now).scheduleRemaining.includes('remaining'));
+});
+
+test('priority seats are reserved when possible and fixed assignments take precedence', () => {
+  const app = source('app.js');
+  const body = app.slice(app.indexOf('  function randomFloat()'),app.indexOf('  function manualMoveStudent('));
+  const solve = new Function(`const window={crypto:null}; const TABLE_HISTORY_LIMIT=4;
+    const effectiveLayoutForClass=()=>true, layoutHasSeats=()=>true;
+    const layoutSeatInfos=cls=>cls.seats;
+    const seatInfoFor=(cls,n)=>cls.seats.find(s=>s.number===Number(n));
+    const validSeat=(n,cls)=>!!seatInfoFor(cls,n);
+    const tableForSeat=(n,cls)=>seatInfoFor(cls,n)?.tableId||null;
+    const separationGroupsForClass=cls=>cls.separationGroups||[];
+    const separationPairAllowed=(cls,a,b)=>tableForSeat(a,cls)!==tableForSeat(b,cls);
+    `+body+'return findValidShuffle;')();
+  const seats = Array.from({length:8},(_,i)=>({number:i+1,tableId:'T'+Math.floor(i/2),column:i,row:1}));
+  const make = n=>({seats,students:Array.from({length:n},(_,i)=>({id:'S'+i,seat:i+1,fixed:false})),fillLastSeats:[7,8],separationGroups:[],buddyGroups:[],tableHistory:{}});
+  for (const n of [4,6,7,8]) {
+    const result = solve(make(n));
+    assert.ok(result.placements);
+    assert.equal(result.lowPriorityCount,Math.max(0,n-6));
+  }
+  const fixed=make(4);
+  fixed.students[0].fixed=true;
+  fixed.students[0].seat=7;
+  const result=solve(fixed);
+  assert.equal(result.placements.get('S0'),7);
+  assert.equal(result.lowPriorityCount,1);
+  assert.ok(app.includes("cls.fillLastSeats = $$('[data-fill-last-seat]:checked'"));
+});
+
+test('dashboard starts, switches layouts and resets timer on close without overwriting typed input', () => {
+  const map=new Map(), intervals=[];
+  const make=id=>({id,hidden:false,value:id==='timerInput'?'5:00':'',textContent:'',dataset:{},attrs:{},handlers:{},classList:{set:new Set(),toggle(k,on){if(on===undefined)on=!this.set.has(k);on?this.set.add(k):this.set.delete(k);return on},contains(k){return this.set.has(k)}},style:{setProperty(){}},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,v){this.handlers[k]=v},focus(){},select(){},contains(){return false}});
+  const get=id=>{if(!map.has(id))map.set(id,make(id));return map.get(id)};
+  for(const m of source('dashboard.html').matchAll(/id="([\w-]+)"([^>]*?)>/g))get(m[1]).hidden=/\bhidden\b/.test(m[2]);
+  const layouts=['classic','quadrant'].map(k=>({...make(k),dataset:{dashboardLayout:k}}));
+  const presets=[30,60,300].map(k=>({...make(k),dataset:{addTimer:k}}));
+  const doc={querySelector:s=>get(s.startsWith('#')?s.slice(1):s),querySelectorAll:s=>s.includes('data-dashboard-layout')?layouts:s.includes('data-add-timer')?presets:[],addEventListener(){},hidden:false,title:''};
+  new Function('document','window','localStorage','fetch','setInterval',source('dashboard.js'))(doc,{}, {getItem(){return null},setItem(){}},()=>Promise.resolve({ok:true,json:async()=>({schoolConfig:null})}),fn=>intervals.push(fn));
+  assert.ok(get('clockTime').textContent);
+  layouts[1].handlers.click();
+  assert.equal(get('quadrantCountdownCard').hidden,false);
+  get('dayTimerBtn').handlers.click();
+  get('timerInput').value='2:30';
+  intervals[0]();
+  assert.equal(get('timerInput').value,'2:30');
+  get('timerStartBtn').handlers.click();
+  assert.equal(get('timerRemaining').textContent,'2:30');
+  get('timerCloseBtn').handlers.click();
+  assert.equal(get('timerCard').hidden,true);
+  assert.equal(get('timerSetup').hidden,false);
+  get('dayTimerBtn').handlers.click();
+  assert.equal(get('timerInput').value,'2:30');
+});
