@@ -9,7 +9,8 @@ export const DEFAULT_SCHOOL_CONFIG = Object.freeze({
   calendarConfigured: false,
   bellUpdatedAt: null,
   calendarUpdatedAt: null,
-  lateStartUpdatedAt: null
+  lateStartUpdatedAt: null,
+  specialScheduleOverride: null
 });
 
 const SCHEDULE_ALIASES = new Map([
@@ -60,6 +61,11 @@ export function readSchoolConfig() {
   return normalizeSchoolConfig(parsed);
 }
 
+export function schoolDateKey(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone:'America/Los_Angeles', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(now);
+  const get = type => parts.find(part => part.type === type).value;
+  return get('year') + '-' + get('month') + '-' + get('day');
+}
 export function normalizeSchoolConfig(candidate) {
   const base = cloneDefault();
   if (!candidate || typeof candidate !== 'object') return base;
@@ -78,7 +84,8 @@ export function normalizeSchoolConfig(candidate) {
     calendarConfigured: Boolean(candidate.calendarConfigured),
     bellUpdatedAt: candidate.bellUpdatedAt || null,
     calendarUpdatedAt: candidate.calendarUpdatedAt || null,
-    lateStartUpdatedAt: candidate.lateStartUpdatedAt || null
+    lateStartUpdatedAt: candidate.lateStartUpdatedAt || null,
+    specialScheduleOverride: candidate.specialScheduleOverride?.date === schoolDateKey() && ['twoHour','allPeriods','allPeriodsLateStart'].includes(candidate.specialScheduleOverride?.key) ? {date:candidate.specialScheduleOverride.date,key:candidate.specialScheduleOverride.key} : null
   };
 }
 

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#FEE04A" />
   <title>Draw Seating Chart</title>
-  <link rel="stylesheet" href="/static/draw-chart/styles.css" />
-  <link rel="stylesheet" href="/static/draw-chart/layout.css" />
+  <link rel="stylesheet" href="/static/draw-chart/styles.css?v=2.16.0" />
+  <link rel="stylesheet" href="/static/draw-chart/layout.css?v=2.16.0" />
 </head>
 <body>
   <header class="appbar">
@@ -72,6 +72,10 @@
             <span class="tool-icon"><svg viewBox="0 0 24 24"><path d="M3 4h18v12H3V4Zm2 2v8h14V6H5Zm6 11h2v2h5v2H6v-2h5v-2Z"/></svg></span>
             <span><strong>Projector Screen</strong><small>Click or drag to place</small></span>
           </button>
+          <button class="placement-tool classroom-tool" type="button" data-tool="classroom" aria-pressed="false">
+            <span class="tool-icon"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3V3Zm2 2v14h14V5H5Z"/></svg></span>
+            <span><strong>Classroom Object</strong><small>Click or drag to place</small></span>
+          </button>
           <button class="placement-tool erase-tool" type="button" data-tool="erase" aria-pressed="false">
             <span class="tool-icon"><svg viewBox="0 0 24 24"><path d="m16.24 3.56 4.2 4.2a2 2 0 0 1 0 2.83L11.03 20H5.41l-2.82-2.83a2 2 0 0 1 0-2.83l10.82-10.78a2 2 0 0 1 2.83 0ZM6.24 18h3.96l3.66-3.66-5.4-5.4-4.46 4.4a1 1 0 0 0 0 1.42L6.24 18Z"/></svg></span>
             <span><strong>Erase</strong><small>Remove objects</small></span>
@@ -120,7 +124,7 @@
   </dialog>
 
   <div class="snackbar" id="snackbar" role="status" aria-live="polite"></div>
-  <script src="/static/draw-chart/integration.js"></script>
-  <script src="/static/draw-chart/app.js"></script>
+  <script src="/static/draw-chart/integration.js?v=2.16.0"></script>
+  <script src="/static/draw-chart/app.js?v=2.16.0"></script>
 </body>
 </html>

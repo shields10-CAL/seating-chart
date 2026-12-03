@@ -68,6 +68,8 @@
       });
       const names = [...lateStartDays.querySelectorAll('input:checked')].map(input => input.parentElement.textContent.trim());
       lateStartDetail.textContent = names.length ? `Recurring late start: ${names.join(', ')}` : 'No recurring late-start weekdays selected.';
+      document.querySelector('#specialScheduleOverride').value = config.specialScheduleOverride?.key || 'auto';
+      document.querySelector('#specialScheduleDetail').textContent = config.specialScheduleOverride ? 'Active for ' + config.specialScheduleOverride.date : 'No special override active.';
       schoolConfigMessage.textContent = '';
     } catch (error) {
       schoolConfigMessage.style.color = 'var(--danger)';
@@ -214,6 +216,14 @@
     }
   });
 
+  document.querySelector('#saveSpecialScheduleBtn').addEventListener('click', async () => {
+    try {
+      await api('/api/admin/school-config/special-override', {method:'PUT',body:JSON.stringify({key:document.querySelector('#specialScheduleOverride').value})});
+      await loadSchoolConfig();
+      schoolConfigMessage.style.color = 'var(--success)';
+      schoolConfigMessage.textContent = 'Today’s schedule updated.';
+    } catch(error) { schoolConfigMessage.textContent = error.message; schoolConfigMessage.style.color = 'var(--danger)'; }
+  });
   document.querySelector('#adminSignOut').addEventListener('click', async () => {
     await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'same-origin' });
     window.location.replace('/login');

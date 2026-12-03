@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#FEE04A" />
   <title>Admin · CAL Seating Chart</title>
-  <link rel="stylesheet" href="/static/styles.css?v=2.13.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.16.0" />
 </head>
 <body class="admin-page">
   <main class="admin-shell">
@@ -83,6 +83,12 @@
         <button class="outlined-button" id="saveLateStartDaysBtn" type="button">Save late-start days</button>
         <div class="config-detail" id="lateStartDetail"></div>
       </div>
+      <div class="late-start-settings">
+        <div><span class="config-kicker">TODAY ONLY</span><h3>Special schedule override</h3><p>Applies school-wide for today's school date in Pacific time. Automatically expires at midnight.</p></div>
+        <label class="field"><span>Today's schedule</span><select id="specialScheduleOverride"><option value="auto">Automatic calendar schedule</option><option value="twoHour">2-hour late start</option><option value="allPeriods">All periods day</option><option value="allPeriodsLateStart">All periods late start</option></select></label>
+        <button class="outlined-button" type="button" id="saveSpecialScheduleBtn">Apply for today</button>
+        <div id="specialScheduleDetail" class="config-detail"></div>
+      </div>
       <div class="form-error" id="schoolConfigMessage" role="status"></div>
     </section>
 
@@ -110,6 +116,6 @@
     </section>
   </main>
 
-  <script src="/static/admin.js?v=2.13.0"></script>
+  <script src="/static/admin.js?v=2.16.0"></script>
 </body>
 </html>

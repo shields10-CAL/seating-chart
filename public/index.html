@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#f6f7fb" />
   <title>Classroom Seating Chart</title>
-  <link rel="stylesheet" href="/static/styles.css?v=2.15.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.16.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -21,30 +21,14 @@
         </button>
       </div>
 
+      <button class="projector-button" id="launchDashboardBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7h-2V6.41l-9.29 9.3-1.42-1.42L17.59 5H14V3ZM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg>
+        <span>Launch dashboard</span>
+      </button>
+
       <section class="sidebar-card clock-card" aria-live="polite">
         <div class="clock-time" id="clockTime">--:--</div>
         <div class="clock-date" id="clockDate">Loading date…</div>
-      </section>
-
-      <button class="day-card a-day" id="dayToggle" type="button" aria-label="Day and schedule options" title="Day and schedule options">
-        <span class="day-dot" aria-hidden="true"></span>
-        <span id="dayLabel">A-Day</span>
-        <span class="day-gear" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.35 7.35 0 0 0-1.63-.95L14.37 2.8a.5.5 0 0 0-.5-.4h-3.84a.5.5 0 0 0-.49.4l-.37 2.51c-.58.24-1.13.56-1.63.95l-2.39-.96a.5.5 0 0 0-.61.22L2.62 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.05.31-.08.64-.08.94s.03.63.08.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96c.5.4 1.05.72 1.63.95l.37 2.51a.5.5 0 0 0 .49.4h3.84a.5.5 0 0 0 .5-.4l.36-2.51a7.35 7.35 0 0 0 1.63-.95l2.39.96a.5.5 0 0 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.02-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z"/></svg>
-        </span>
-      </button>
-
-      <section class="sidebar-card schedule-card">
-        <div class="card-heading-row">
-          <span class="overline">BELL SCHEDULE</span>
-          <button class="icon-button" id="scheduleGear" type="button" aria-label="Schedule options" title="Schedule options">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.35 7.35 0 0 0-1.63-.95L14.37 2.8a.5.5 0 0 0-.5-.4h-3.84a.5.5 0 0 0-.49.4l-.37 2.51c-.58.24-1.13.56-1.63.95l-2.39-.96a.5.5 0 0 0-.61.22L2.62 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.05.31-.08.64-.08.94s.03.63.08.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96c.5.4 1.05.72 1.63.95l.37 2.51a.5.5 0 0 0 .49.4h3.84a.5.5 0 0 0 .5-.4l.36-2.51a7.35 7.35 0 0 0 1.63-.95l2.39.96a.5.5 0 0 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.02-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z"/></svg>
-          </button>
-        </div>
-        <div class="schedule-status" id="scheduleStatus">Checking schedule…</div>
-        <div class="schedule-time" id="scheduleTime">--:--</div>
-        <div class="schedule-remaining" id="scheduleRemaining">&nbsp;</div>
-        <div class="schedule-mode" id="scheduleModeLabel">Auto schedule</div>
       </section>
 
       <button class="attendance-reminder" id="attendanceReminder" type="button" hidden aria-live="assertive">
@@ -55,10 +39,7 @@
         </span>
       </button>
 
-      <button class="projector-button" id="launchDashboardBtn" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7h-2V6.41l-9.29 9.3-1.42-1.42L17.59 5H14V3ZM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg>
-        <span>Launch dashboard</span>
-      </button>
+
 
       <div class="sidebar-spacer"></div>
 
@@ -165,6 +146,15 @@
           </section>
         </div>
 
+        <section class="dashboard-section">
+          <h3>Student name display</h3>
+          <label class="field"><span>Names on seating chart</span><select id="studentNameDisplay"><option value="full">Full name</option><option value="first">First name</option><option value="initial">First name + last initial</option></select></label>
+          <p id="legacyRosterNotice" hidden>Some students have a legacy full-name field. Their original names are preserved as first names. Re-upload a roster using the new first_name,last_name template to enable shortened names.</p>
+        </section>
+        <section class="dashboard-section">
+          <h3>Fill last</h3><p>Select seats that should be used only when needed. Fixed seats, separation, and buddies take precedence.</p>
+          <div class="fill-last-seat-list" id="fillLastSeatList"></div>
+        </section>
         <section class="dashboard-section display-settings-section">
           <div class="section-title-row">
             <div>
@@ -326,56 +316,10 @@
     </div>
   </dialog>
 
-  <dialog class="dialog schedule-dialog" id="scheduleDialog">
-    <form method="dialog" class="dialog-frame compact-dialog">
-      <div class="dialog-header">
-        <div>
-          <div class="eyebrow">TODAY</div>
-          <h2>Day & schedule override</h2>
-          <p>Auto mode uses the official 2026–27 CAL A/B calendar.</p>
-        </div>
-        <button class="icon-button dialog-close" value="cancel" aria-label="Close schedule options">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18.3 5.71-1.41-1.42L12 9.17 7.11 4.29 5.7 5.71 10.59 10.6 5.7 15.49l1.41 1.42L12 12.01l4.89 4.9 1.41-1.42-4.89-4.89 4.89-4.89Z"/></svg>
-        </button>
-      </div>
-      <div class="schedule-options" id="scheduleOptions">
-        <div class="schedule-group-label">DAY</div>
-        <label class="radio-card">
-          <input type="radio" name="dayOverride" value="auto" />
-          <span class="radio-copy"><strong>Auto from CAL calendar</strong><small>Detects A/B days and no-student dates from the official 2026–27 calendar.</small></span>
-        </label>
-        <label class="radio-card">
-          <input type="radio" name="dayOverride" value="A" />
-          <span class="radio-copy"><strong>Force A-Day</strong><small>Temporarily overrides the calendar.</small></span>
-        </label>
-        <label class="radio-card">
-          <input type="radio" name="dayOverride" value="B" />
-          <span class="radio-copy"><strong>Force B-Day</strong><small>Temporarily overrides the calendar.</small></span>
-        </label>
-
-        <div class="schedule-group-label schedule-group-spacer">BELL SCHEDULE</div>
-        <label class="radio-card">
-          <input type="radio" name="scheduleOverride" value="auto" />
-          <span class="radio-copy"><strong>Auto schedule</strong><small>Uses the regular schedule, with Wednesday/marked late-start handling.</small></span>
-        </label>
-        <label class="radio-card">
-          <input type="radio" name="scheduleOverride" value="allPeriods" />
-          <span class="radio-copy"><strong>All periods day</strong><small>Uses the special all-periods schedule.</small></span>
-        </label>
-        <label class="radio-card">
-          <input type="radio" name="scheduleOverride" value="twoHour" />
-          <span class="radio-copy"><strong>2-hour late start</strong><small>Uses the inclement-weather late-start schedule.</small></span>
-        </label>
-      </div>
-      <div class="dialog-actions">
-        <button class="filled-button" id="applyScheduleBtn" value="default">Apply</button>
-      </div>
-    </form>
-  </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/info-core.js?v=2.15.0"></script>
-  <script src="/static/app.js?v=2.15.0"></script>
+  <script src="/static/info-core.js?v=2.16.0"></script>
+  <script src="/static/app.js?v=2.16.0"></script>
 </body>
 </html>

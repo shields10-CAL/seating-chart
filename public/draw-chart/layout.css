@@ -187,3 +187,10 @@ kbd { color:#878C95; font-size:.65rem; font-family:inherit; font-weight:700; }
   .placement-tools { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .stage { min-height:620px; }
 }
+
+.classroom-tool .tool-icon { background:#e4e7eb; color:#475569; }
+.layout-cell.object-classroom { background:#cbd5e1; }
+.layout-cell.edge-top.object-classroom { border-top:3px solid #64748b; }
+.layout-cell.edge-bottom.object-classroom { border-bottom:3px solid #64748b; }
+.layout-cell.edge-left.object-classroom { border-left:3px solid #64748b; }
+.layout-cell.edge-right.object-classroom { border-right:3px solid #64748b; }

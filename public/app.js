@@ -41,6 +41,7 @@
       version: 1,
       bellSchedules: candidate.bellSchedules && typeof candidate.bellSchedules === 'object' ? candidate.bellSchedules : {},
       calendar: candidate.calendar && typeof candidate.calendar === 'object' ? candidate.calendar : {},
+      specialScheduleOverride: candidate.specialScheduleOverride || null,
       lateStartDays: Array.isArray(candidate.lateStartDays)
         ? [...new Set(candidate.lateStartDays.map(Number).filter(day => Number.isInteger(day) && day >= 0 && day <= 6))]
         : [3],
@@ -57,18 +58,11 @@
   const els = {
     clockTime: $('#clockTime'),
     clockDate: $('#clockDate'),
-    dayToggle: $('#dayToggle'),
-    dayLabel: $('#dayLabel'),
     sidebarResizer: $('#sidebarResizer'),
     sidebarCollapseBtn: $('#sidebarCollapseBtn'),
     sidebarRevealBtn: $('#sidebarRevealBtn'),
     launchDashboardBtn: $('#launchDashboardBtn'),
     exportShuffleLogBtn: $('#exportShuffleLogBtn'),
-    scheduleStatus: $('#scheduleStatus'),
-    scheduleTime: $('#scheduleTime'),
-    scheduleRemaining: $('#scheduleRemaining'),
-    scheduleModeLabel: $('#scheduleModeLabel'),
-    scheduleGear: $('#scheduleGear'),
     attendanceReminder: $('#attendanceReminder'),
     attendanceReminderDetail: $('#attendanceReminderDetail'),
     shuffleBtn: $('#shuffleBtn'),
@@ -125,8 +119,6 @@
     layoutEditorFrame: $('#layoutEditorFrame'),
     layoutEditorClassName: $('#layoutEditorClassName'),
     layoutEditorCloseBtn: $('#layoutEditorCloseBtn'),
-    scheduleDialog: $('#scheduleDialog'),
-    applyScheduleBtn: $('#applyScheduleBtn'),
     toast: $('#toast'),
     signedInAs: $('#signedInAs'),
     adminPanelLink: $('#adminPanelLink'),
@@ -195,6 +187,7 @@
     clone.doors = Array.isArray(clone.doors) ? clone.doors : [];
     clone.teacherDesks = Array.isArray(clone.teacherDesks) ? clone.teacherDesks : [];
     clone.projectorScreens = Array.isArray(clone.projectorScreens) ? clone.projectorScreens : [];
+    clone.classroomObjects = Array.isArray(clone.classroomObjects) ? clone.classroomObjects : [];
     return clone;
   }
 
@@ -225,7 +218,10 @@
       const layout = normalizeLayout(value.layout);
       const students = Array.isArray(value.students) ? value.students.slice(0, MAX_STUDENTS).map((s, i) => ({
         id: String(s.id || makeId('student')),
-        name: String(s.name || `Student ${i + 1}`).trim() || `Student ${i + 1}`,
+        name: String(s.name || [s.firstName, s.lastName].filter(Boolean).join(' ') || `Student ${i + 1}`).trim(),
+        firstName: String(s.firstName ?? s.name ?? `Student ${i + 1}`).trim(),
+        lastName: String(s.lastName ?? '').trim(),
+        legacyName: s.legacyName === true || typeof s.firstName !== 'string',
         seat: Number.isInteger(Number(s.seat)) ? Number(s.seat) : null,
         fixed: Boolean(s.fixed),
         color: validStudentColor(s.color) || studentColorForIndex(i)
@@ -278,6 +274,7 @@
         separationGroups,
         buddyGroups,
         tableHistory,
+        fillLastSeats: Array.isArray(value.fillLastSeats) ? [...new Set(value.fillLastSeats.map(Number).filter(Number.isInteger))] : [],
         shuffleLog: Array.isArray(value.shuffleLog) ? value.shuffleLog.filter(entry => entry && typeof entry === 'object').slice(-30) : []
       };
     }
@@ -305,7 +302,8 @@
       sidebarCollapsed: Boolean(candidate.sidebarCollapsed),
       displaySettings: {
         colorStyle: candidate.displaySettings?.colorStyle === 'fill' ? 'fill' : 'stroke',
-        palette: candidate.displaySettings?.palette === 'contrast' ? 'contrast' : 'muted'
+        palette: candidate.displaySettings?.palette === 'contrast' ? 'contrast' : 'muted',
+        nameDisplay: ['full','first','initial'].includes(candidate.displaySettings?.nameDisplay) ? candidate.displaySettings.nameDisplay : 'full'
       },
       attendanceReminderEnabled: candidate.attendanceReminderEnabled !== false,
       scheduleOverride: ['auto', 'allPeriods', 'twoHour'].includes(candidate.scheduleOverride) ? candidate.scheduleOverride : 'auto',
@@ -504,7 +502,7 @@
       schema: 'cal-classroom-layout', version: 6,
       grid: { columns: 24, rows: 16, unit: 'square' },
       roomSize: { x: 24, y: 16, unit: 'square' },
-      tables: [], seats: [], doors: [], teacherDesks: [], projectorScreens: []
+      tables: [], seats: [], doors: [], teacherDesks: [], projectorScreens: [], classroomObjects: []
     };
   }
 
@@ -528,11 +526,21 @@
         unseated.push(student);
       }
     }
-    const open = available.filter(seat => !used.has(seat));
+    const lowPriority = new Set(classData.fillLastSeats || []);
+    const open = available.filter(seat => !used.has(seat)).sort((a,b) => Number(lowPriority.has(a)) - Number(lowPriority.has(b)));
     unseated.forEach((student, index) => {
       student.seat = open[index] ?? null;
       if (student.seat == null) student.fixed = false;
     });
+  }
+
+  function displayStudentName(student) {
+    if (!student) return 'Open seat';
+    const first = student.firstName || student.name;
+    const last = student.lastName || '';
+    if (state.displaySettings?.nameDisplay === 'first') return first;
+    if (state.displaySettings?.nameDisplay === 'initial') return last ? first + ' ' + Array.from(last)[0].toUpperCase() + '.' : first;
+    return student.name;
   }
 
   function escapeHtml(value) {
@@ -590,24 +598,6 @@
     });
   }
 
-  function renderDayToggle(now = new Date()) {
-    const info = calendarInfoForDate(now);
-    const manual = state.dayOverride === 'A' || state.dayOverride === 'B';
-    const dayType = manual ? state.dayOverride : info.dayType;
-    els.dayToggle.classList.toggle('a-day', dayType === 'A');
-    els.dayToggle.classList.toggle('b-day', dayType === 'B');
-    els.dayToggle.classList.toggle('neutral-day', !dayType);
-    if (dayType) {
-      els.dayLabel.textContent = `${dayType}-Day`;
-      const source = manual ? 'manual override' : (info.label || 'school calendar');
-      els.dayToggle.setAttribute('aria-label', `${dayType}-Day, ${source}. Open day and schedule options.`);
-      els.dayToggle.title = `${dayType}-Day · ${source}`;
-    } else {
-      els.dayLabel.textContent = info.label || 'Calendar';
-      els.dayToggle.setAttribute('aria-label', `${els.dayLabel.textContent}. Open day and schedule options.`);
-      els.dayToggle.title = els.dayLabel.textContent;
-    }
-  }
 
   function getStudentBySeat(seat) {
     return activeClass()?.students.find(s => Number(s.seat) === Number(seat));
@@ -632,6 +622,7 @@
     addCells(layout?.doors);
     addCells(layout?.teacherDesks);
     addCells(layout?.projectorScreens);
+    addCells(layout?.classroomObjects);
     for (const seat of layout?.seats || []) {
       const column = Number(seat?.column);
       const row = Number(seat?.row);
@@ -776,7 +767,7 @@
     // presentation tracks, never the saved classroom coordinates.
     const seatRows = new Set(seatInfos.map(info => info.row));
     const objectRows = new Set();
-    for (const groups of [layout.tables, layout.doors, layout.teacherDesks, layout.projectorScreens]) {
+    for (const groups of [layout.tables, layout.doors, layout.teacherDesks, layout.projectorScreens, layout.classroomObjects]) {
       for (const group of groups || []) {
         for (const cell of group?.cells || []) {
           const row = Number(cell?.row);
@@ -796,7 +787,7 @@
     // of an occupied column, which keeps intentional aisles without creating
     // oversized blank gaps on wide displays.
     const occupiedColumns = new Set(seatInfos.map(info => info.column));
-    for (const groups of [layout.tables, layout.doors, layout.teacherDesks, layout.projectorScreens]) {
+    for (const groups of [layout.tables, layout.doors, layout.teacherDesks, layout.projectorScreens, layout.classroomObjects]) {
       for (const group of groups || []) {
         for (const cell of group?.cells || []) {
           const column = Number(cell?.column);
@@ -843,10 +834,10 @@
       const color = student ? displayColorForStudent(student.color) : studentColorForIndex(info.number - 1);
       const ink = readableInkForColor(color);
       return `
-        <div class="chartroom-seat ${student ? '' : 'empty'} ${labelPosition} ${nameAlignment}" style="grid-column:${localColumn};grid-row:${localRow}" data-seat="${info.number}" title="Seat ${info.number}${student ? ` — ${escapeHtml(student.name)}` : ''}">
+        <div class="chartroom-seat ${student ? '' : 'empty'} ${labelPosition} ${nameAlignment}" style="grid-column:${localColumn};grid-row:${localRow}" data-seat="${info.number}" title="Seat ${info.number}${student ? ` — ${escapeHtml(displayStudentName(student))}` : ''}">
           <div class="chartroom-token" style="--student-color:${escapeHtml(color)};--student-ink:${escapeHtml(ink)}" ${student ? `data-student-id="${escapeHtml(student.id)}" draggable="true"` : ''}>
             <span class="chartroom-seat-circle">${info.number}</span>
-            <span class="chartroom-student-name">${escapeHtml(student?.name || 'Open seat')}</span>
+            <span class="chartroom-student-name">${escapeHtml(displayStudentName(student))}</span>
           </div>
         </div>`;
     }).join('');
@@ -858,6 +849,7 @@
         ${displayGroupHtml(layout.doors, 'door', bounds)}
         ${displayGroupHtml(layout.teacherDesks, 'desk', bounds)}
         ${displayGroupHtml(layout.projectorScreens, 'projector', bounds)}
+        ${displayGroupHtml(layout.classroomObjects, 'classroom-object', bounds)}
         ${seatsHtml}
       </div>`;
 
@@ -943,6 +935,10 @@
     els.importCsvBtn.disabled = !hasClass;
     els.downloadCsvTemplateBtn.disabled = !hasClass;
     els.exportShuffleLogBtn.disabled = !hasClass || !(cls.shuffleLog || []).length;
+    const low = new Set(cls?.fillLastSeats || []);
+    $('#fillLastSeatList').innerHTML = cls ? layoutSeatNumbers(cls).map(seat => `<label><input type="checkbox" data-fill-last-seat="${seat}" ${low.has(seat) ? 'checked' : ''}/> Seat ${seat}</label>`).join('') || 'Draw a seating chart first.' : 'Select a class.';
+    $('#studentNameDisplay').value = state.displaySettings.nameDisplay || 'full';
+    $('#legacyRosterNotice').hidden = !cls?.students.some(student => student.legacyName);
 
     for (const input of els.seatColorStyleInputs || []) {
       input.checked = input.value === state.displaySettings.colorStyle;
@@ -1473,20 +1469,25 @@
 
     const headers = rows[0].map(h => h.trim().toLowerCase());
     const nameIndex = headers.indexOf('name');
+    const firstIndex = headers.findIndex(h => ['first_name','first name','firstname'].includes(h));
+    const lastIndex = headers.findIndex(h => ['last_name','last name','lastname'].includes(h));
+    const structured = firstIndex >= 0 && lastIndex >= 0;
     const seatIndex = headers.indexOf('seat');
     const fixedIndex = headers.indexOf('fixed');
     const poolIndex = headers.indexOf('separation_pool');
     const legacySeparateIndex = headers.indexOf('separate_from');
-    if (nameIndex === -1) return showToast('CSV must include a “name” column.');
+    if (!structured && nameIndex === -1) return showToast('CSV must include first_name and last_name columns, or a legacy name column.');
 
-    const dataRows = rows.slice(1).filter(r => String(r[nameIndex] || '').trim());
+    const dataRows = rows.slice(1).filter(r => String(r[structured ? firstIndex : nameIndex] || '').trim());
     if (dataRows.length > MAX_STUDENTS) return showToast(`This app supports up to ${MAX_STUDENTS} students per class. Your CSV has ${dataRows.length}.`, 4500);
 
     const previousByName = new Map(cls.students.map(student => [student.name.trim().toLowerCase(), student]));
     const seatNumbers = layoutSeatNumbers(cls);
     const assignedColors = new Set();
     const students = dataRows.map((r, i) => {
-      const name = String(r[nameIndex] || '').trim();
+      const firstName = String(r[structured ? firstIndex : nameIndex] || '').trim();
+      const lastName = structured ? String(r[lastIndex] || '').trim() : '';
+      const name = [firstName, lastName].filter(Boolean).join(' ');
       const previous = previousByName.get(name.toLowerCase());
       let color = validStudentColor(previous?.color);
       if (!color) color = STUDENT_COLOR_PALETTE.find(candidate => !assignedColors.has(candidate)) || studentColorForIndex(i);
@@ -1494,7 +1495,7 @@
       const requestedSeat = seatIndex >= 0 ? Number(r[seatIndex]) : null;
       return {
         id: previous?.id || makeId('student'),
-        name,
+        name, firstName, lastName, legacyName: !structured,
         seat: validSeat(requestedSeat, cls) ? requestedSeat : (validSeat(previous?.seat, cls) ? Number(previous.seat) : (seatNumbers[i] ?? null)),
         fixed: fixedIndex >= 0 ? truthyCsv(r[fixedIndex]) : Boolean(previous?.fixed),
         color,
@@ -1525,9 +1526,15 @@
       });
     });
 
-    cls.separationPool = [...pool];
-    cls.separationGroups = pool.size >= 2 ? [[...pool]] : [];
-    cls.buddyGroups = [];
+    const liveIds = new Set(cls.students.map(student => student.id));
+    if (poolIndex >= 0 || legacySeparateIndex >= 0) {
+      cls.separationPool = [...pool];
+      cls.separationGroups = pool.size >= 2 ? [[...pool]] : [];
+    } else {
+      cls.separationGroups = (cls.separationGroups || []).map(group => group.filter(id => liveIds.has(id))).filter(group => group.length >= 2);
+      syncLegacySeparationPool(cls);
+    }
+    cls.buddyGroups = (cls.buddyGroups || []).map(group => group.filter(id => liveIds.has(id))).filter(group => group.length >= 2);
     cls.tableHistory = {};
     cls.shuffleLog = [];
     saveState();
@@ -1553,11 +1560,11 @@
 
   function downloadCsvTemplate() {
     const csv = [
-      'name',
-      'Alex Rivera',
-      'Jordan Lee',
-      'Sam Patel',
-      'Taylor Nguyen'
+      'first_name,last_name',
+      'Alex,Rivera',
+      'Jordan,Lee',
+      'Sam,Patel',
+      'Taylor,Nguyen'
     ].join('\n');
     downloadBlob(csv, 'seating-chart-template.csv', 'text/csv;charset=utf-8');
   }
@@ -1718,12 +1725,19 @@
     const recentTablesById = new Map(movingStudents.map(student => [student.id, recentTablesForStudent(cls, student.id)]));
     const currentSeparatedSeatSet = new Set(separatedIds.map(id => currentSeatById.get(id)).filter(seat => validSeat(seat, cls)));
     const candidates = [];
+    const fillLast = new Set((cls.fillLastSeats || []).map(Number));
+    const fixedLow = fixed.filter(student => fillLast.has(Number(student.seat))).length;
+    const normalAvailable = allSeats.filter(seat => !fixedSeats.has(seat) && !fillLast.has(seat)).length;
+    const minimumLow = Math.max(0, movingStudents.length - normalAvailable);
     const maxRestarts = 90;
     const maxNodes = 120000;
 
     for (let restart = 0; restart < maxRestarts && candidates.length < 45; restart++) {
       const placements = new Map(fixedPlacement);
       const used = new Set(fixedSeats);
+      // Try the theoretical minimum first, then progressively relax if hard rules require it.
+      const maxLow = restart < 15 ? minimumLow : restart < 30 ? minimumLow + 1 : restart < 45 ? minimumLow + 2 : movingStudents.length;
+      let usedLow = 0;
       const ordered = movingStudents.map(student => {
         const group = buddyMap.get(student.id);
         const fixedBuddy = group?.some(id => byId.get(id)?.fixed);
@@ -1736,7 +1750,7 @@
 
       const canPlace = (student, seat) => {
         const info = seatInfoFor(cls, seat);
-        if (!info) return false;
+        if (!info || (fillLast.has(seat) && usedLow >= maxLow)) return false;
 
         if (separatedSet.has(student.id)) {
           for (const separationGroup of separationGroups) {
@@ -1770,7 +1784,7 @@
         const oldTable = validSeat(oldSeat, cls) ? tableKeyForSeat(cls, oldSeat) : null;
         const choices = shuffled(allSeats.filter(seat => !used.has(seat) && canPlace(student, seat))).map(seat => {
           const candidateTable = tableKeyForSeat(cls, seat);
-          let penalty = randomFloat() * 1.5;
+          let penalty = randomFloat() * 1.5 + (fillLast.has(seat) ? 1000 : 0);
           if (seat === oldSeat) penalty += 28;
           if (oldTable && candidateTable === oldTable) penalty += 9;
           penalty += tableHistoryPenalty(recentTablesById.get(student.id) || [], candidateTable);
@@ -1792,7 +1806,9 @@
         for (const { seat } of choices) {
           placements.set(student.id, seat);
           used.add(seat);
+          if (fillLast.has(seat)) usedLow++;
           if (backtrack(index + 1)) return true;
+          if (fillLast.has(seat)) usedLow--;
           used.delete(seat);
           placements.delete(student.id);
         }
@@ -1823,13 +1839,13 @@
         separationTotal += geometry.total;
       }
       if (Number.isFinite(separationMin)) novelty += separationMin * .12 + separationTotal * .015;
-      candidates.push({ placements: new Map(placements), novelty });
+      candidates.push({ placements: new Map(placements), novelty, lowPriorityCount: usedLow + fixedLow });
     }
 
     if (!candidates.length) return { error: 'No valid shuffle could satisfy the fixed-seat, separation, and buddy-group rules. Check the drawn seat spacing and rules.' };
-    candidates.sort((a, b) => b.novelty - a.novelty);
+    candidates.sort((a, b) => a.lowPriorityCount - b.lowPriorityCount || b.novelty - a.novelty);
     const best = candidates[0].novelty;
-    const fuzzy = candidates.filter(candidate => candidate.novelty >= best - 4).slice(0, 16);
+    const fuzzy = candidates.filter(candidate => candidate.lowPriorityCount === candidates[0].lowPriorityCount && candidate.novelty >= best - 4).slice(0, 16);
     const chosen = fuzzy[Math.floor(randomFloat() * fuzzy.length)] || candidates[0];
     return { ...chosen, candidateCount: candidates.length, finalistCount: fuzzy.length, bestNovelty: best };
   }
@@ -1987,6 +2003,7 @@
           ? String(tableKeyForSeat(cls, placements ? placements.get(student.id) : student.seat)) : null
       })),
       seats: layoutSeatInfos(cls).map(info => ({ seat: info.number, table: String(tableKeyForSeat(cls, info.number)), row: info.row, column: info.column })),
+      fillLastSeats: (cls.fillLastSeats || []).map(Number),
       buddyGroups: (cls.buddyGroups || []).map(group => group.map(id => alias.get(id)).filter(Boolean)),
       separationGroups: separationGroupsForClass(cls).map(group => group.map(id => alias.get(id)).filter(Boolean))
     };
@@ -2200,50 +2217,13 @@
 
   function updateClockAndSchedule() {
     const now = new Date();
-    const snapshot = window.CALInfo.snapshot(schoolConfig, {
-      dayOverride: state.dayOverride,
-      scheduleOverride: state.scheduleOverride,
-      fallbackDayType: state.dayType
-    }, now);
-
     els.clockTime.textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     els.clockDate.textContent = now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
-    renderDayToggle(now);
-
-    els.scheduleStatus.textContent = snapshot.scheduleStatus;
-    els.scheduleTime.textContent = snapshot.scheduleTime;
-    els.scheduleRemaining.textContent = snapshot.scheduleRemaining;
-    els.scheduleModeLabel.textContent = snapshot.scheduleModeLabel;
-
-    if (snapshot.schedule?.unconfigured && currentUser?.role?.includes?.('admin')) {
-      els.scheduleRemaining.textContent = 'Configure this in the Admin panel';
-    } else if (snapshot.schedule?.special) {
-      els.scheduleRemaining.textContent = 'Use the override menu if needed';
-    }
+    if (!window.CALInfo) return;
+    const snapshot = window.CALInfo.snapshot(schoolConfig, {dayOverride:'auto',scheduleOverride:'auto',fallbackDayType:'A'}, now);
 
     updateAttendanceReminder(now, snapshot.schedule, snapshot.activeEntry);
     updateTabTitle(snapshot.titleLabel, snapshot.secondsLeft);
-  }
-
-  function renderScheduleDialog() {
-    const scheduleRadio = $(`input[name="scheduleOverride"][value="${state.scheduleOverride}"]`, els.scheduleDialog);
-    if (scheduleRadio) scheduleRadio.checked = true;
-    const dayRadio = $(`input[name="dayOverride"][value="${state.dayOverride}"]`, els.scheduleDialog);
-    if (dayRadio) dayRadio.checked = true;
-  }
-
-  function applyScheduleOverride() {
-    const scheduleSelected = $('input[name="scheduleOverride"]:checked', els.scheduleDialog);
-    const daySelected = $('input[name="dayOverride"]:checked', els.scheduleDialog);
-    if (!scheduleSelected || !daySelected) return;
-    state.scheduleOverride = scheduleSelected.value;
-    state.dayOverride = daySelected.value;
-    if (state.dayOverride === 'A' || state.dayOverride === 'B') state.dayType = state.dayOverride;
-    saveState();
-    renderDayToggle();
-    updateClockAndSchedule();
-    els.scheduleDialog.close();
-    showToast('Day and schedule settings updated.');
   }
 
   function applyUserChrome() {
@@ -2277,17 +2257,12 @@
     applyDisplaySettings();
     applySidebarWidth();
     applySidebarVisibility();
-    renderDayToggle();
     renderHeader();
     renderTables();
     renderClassSwitcher();
     updateClockAndSchedule();
   }
 
-  els.dayToggle.addEventListener('click', () => {
-    renderScheduleDialog();
-    els.scheduleDialog.showModal();
-  });
 
   els.sidebarCollapseBtn?.addEventListener('click', () => setSidebarCollapsed(true));
   els.sidebarRevealBtn?.addEventListener('click', () => setSidebarCollapsed(false));
@@ -2343,6 +2318,17 @@
 
   els.launchDashboardBtn.addEventListener('click', () => window.open('/dashboard', '_blank', 'noopener,noreferrer'));
   els.exportShuffleLogBtn.addEventListener('click', exportShuffleLog);
+  $('#fillLastSeatList').addEventListener('change', event => {
+    const cls = activeClass();
+    if (!cls || !event.target.matches('[data-fill-last-seat]')) return;
+    cls.fillLastSeats = $('[data-fill-last-seat]:checked', $('#fillLastSeatList')).map(input => Number(input.dataset.fillLastSeat));
+    saveState();
+  });
+  $('#studentNameDisplay').addEventListener('change', event => {
+    state.displaySettings.nameDisplay = event.target.value;
+    saveState();
+    renderTables();
+  });
 
   els.attendanceReminder.addEventListener('click', dismissAttendanceReminder);
   document.addEventListener('pointerdown', unlockAttendanceAudio, { once: true, passive: true });
@@ -2354,14 +2340,6 @@
     if (!activeClass()) return openNewClassDialog();
     renderDashboard();
     els.dashboardDialog.showModal();
-  });
-  els.scheduleGear.addEventListener('click', () => {
-    renderScheduleDialog();
-    els.scheduleDialog.showModal();
-  });
-  els.applyScheduleBtn.addEventListener('click', event => {
-    event.preventDefault();
-    applyScheduleOverride();
   });
 
   els.renameClassBtn.addEventListener('click', renameCurrentClass);
@@ -2407,7 +2385,7 @@
   els.addBuddyBtn.addEventListener('click', addBuddyRule);
 
   // Close dialogs when clicking the dimmed backdrop.
-  [els.dashboardDialog, els.scheduleDialog, els.newClassDialog, els.shareChartDialog].forEach(dialog => {
+  [els.dashboardDialog, els.newClassDialog, els.shareChartDialog].forEach(dialog => {
     dialog.addEventListener('click', event => {
       const rect = dialog.getBoundingClientRect();
       const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
@@ -2418,4 +2396,10 @@
   window.addEventListener('resize', fitRoomCanvas);
   renderAll();
   setInterval(updateClockAndSchedule, 1000);
+  setInterval(async () => {
+    try {
+      const response = await fetch('/api/public/school-info', {cache:'no-store'});
+      if (response.ok) schoolConfig = normalizeSchoolConfig((await response.json()).schoolConfig);
+    } catch {}
+  }, 30000);
 })();

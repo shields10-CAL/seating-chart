@@ -65,6 +65,15 @@
       return { key, label, entries, dayType };
     };
 
+    const special = config?.specialScheduleOverride;
+    const schoolParts = new Intl.DateTimeFormat('en-US', {timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+    const part = type => schoolParts.find(p => p.type === type).value;
+    const schoolDate = part('year') + '-' + part('month') + '-' + part('day');
+    if (special?.date === schoolDate && info.status !== 'closed' && info.exists) {
+      const labels = {twoHour:'2-hour late start',allPeriods:'All periods',allPeriodsLateStart:'All periods · late start'};
+      if (labels[special.key]) return fromKey(special.key, labels[special.key]);
+    }
+
     if (overrides.scheduleOverride === 'twoHour') {
       return fromKey('twoHour', `${dayType}-Day · 2-hour late start`);
     }
@@ -171,7 +180,7 @@
       result.secondsLeft = Math.max(0, Math.floor(minutesFromClock(active.end) * 60 - (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds())));
       const mins = Math.floor(result.secondsLeft / 60);
       const secs = result.secondsLeft % 60;
-      result.scheduleRemaining = `${mins}m ${String(secs).padStart(2, '0')}s remaining`;
+      result.scheduleRemaining = `${mins}m ${String(secs).padStart(2, '0')}s`;
       result.titleLabel = isLunch ? 'Lunch' : entryLabel(active, schedule.dayType);
       return result;
     }

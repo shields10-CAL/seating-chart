@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#ffffff" />
   <title>CAL School Dashboard</title>
-  <link rel="stylesheet" href="/static/styles.css?v=2.15.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.16.0" />
 </head>
 <body class="public-dashboard">
   <main class="public-dashboard-board" aria-label="CAL school information dashboard">
@@ -18,6 +18,8 @@
     </div>
 
     <div class="public-dashboard-tools" aria-label="Dashboard tools">
+      <button class="icon-button public-tool-button music-toggle" id="musicToggleBtn" type="button" aria-label="Play classroom music" aria-pressed="false" title="Classroom music"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg><span class="music-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+      <section class="dashboard-music-panel" id="musicPanel" hidden aria-label="YouTube classroom music"><div id="musicPlayer"></div><p id="musicStatus" role="status">Loading YouTube…</p><a href="https://youtu.be/rFZHOHl-L8A" target="_blank" rel="noopener noreferrer">Open on YouTube</a></section>
       <button class="icon-button public-tool-button" id="layoutToggleBtn" type="button" aria-label="Choose dashboard layout" title="Dashboard layout" aria-expanded="false" aria-controls="layoutMenu"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
       <div class="dashboard-layout-menu" id="layoutMenu" hidden aria-label="Dashboard layouts">
         <button type="button" data-dashboard-layout="classic" aria-pressed="true"><span class="layout-mini classic-mini"><i></i><i></i><i></i></span>Classic</button>
@@ -69,7 +71,7 @@
     <section class="day-card a-day public-day-card" id="dayCard" aria-live="polite">
       <button class="icon-button day-tile-switch" id="dayTimerBtn" type="button" aria-label="Show timer" title="Show timer" hidden><svg class="day-timer-symbol" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M9 2h6M12 2v3m6 2 2-2M12 9v4l3 2"/></svg><span class="day-ab-symbol" hidden>A/B</span></button>
       <span class="day-dot" aria-hidden="true"></span>
-      <span id="dayLabel">A-Day</span>
+      <div class="dashboard-day-copy"><span id="dayLabel">A-Day</span><span id="dayScheduleLabel" class="day-schedule-label"></span></div>
     </section>
 
     <section class="sidebar-card schedule-card public-schedule-card" id="scheduleCard" aria-live="polite">
@@ -82,7 +84,7 @@
       <div class="schedule-status" id="scheduleStatus">Checking schedule…</div>
       <div class="schedule-time" id="scheduleTime">--:--</div>
       <div class="schedule-remaining" id="scheduleRemaining">&nbsp;</div>
-      <div class="schedule-mode" id="scheduleModeLabel">Auto schedule</div>
+
     </section>
 
     <section class="sidebar-card quadrant-countdown-card" id="quadrantCountdownCard" hidden aria-label="Bell countdown">
@@ -94,7 +96,7 @@
     <div class="public-dashboard-error" id="dashboardError" role="status" hidden></div>
   </main>
 
-  <script src="/static/info-core.js?v=2.15.0"></script>
-  <script src="/static/dashboard.js?v=2.15.0"></script>
+  <script src="/static/info-core.js?v=2.16.0"></script>
+  <script src="/static/dashboard.js?v=2.16.0"></script>
 </body>
 </html>

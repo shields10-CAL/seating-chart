@@ -2809,3 +2809,9 @@ body.sidebar-focus .schedule-mode,
 
 #timerResetBtn { display: flex; align-items: center; justify-content: center; }
 #timerResetBtn svg { display: block; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.fill-last-seat-list { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.fill-last-seat-list label { border:1px solid var(--border); border-radius:8px; padding:8px; display:flex; align-items:center; gap:6px; }
+.chartroom-object.chartroom-classroom-object { background:#cbd5e1; border-color:#64748b; }
+.chartroom-classroom-object-label { color:#334155; }
+#legacyRosterNotice { padding:12px; background:#fff4ce; border-radius:8px; }

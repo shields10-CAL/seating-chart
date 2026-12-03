@@ -12,7 +12,7 @@
     scheduleStatus: $('#scheduleStatus'),
     scheduleTime: $('#scheduleTime'),
     scheduleRemaining: $('#scheduleRemaining'),
-    scheduleModeLabel: $('#scheduleModeLabel'),
+    dayScheduleLabel: $('#dayScheduleLabel'),
     scheduleSwapBtn: $('#scheduleSwapBtn'),
     timerToggleBtn: $('#timerToggleBtn'),
     layoutToggleBtn: $('#layoutToggleBtn'),
@@ -45,6 +45,49 @@
   let timerCompleted = false;
   let timerStarted = false;
   let dashboardLayout = 'classic';
+  let musicPlayer = null, musicOpen = false, musicLoad = null;
+  const musicBtn = $('#musicToggleBtn'), musicPanel = $('#musicPanel'), musicStatus = $('#musicStatus');
+  function setMusicPlaying(playing) {
+    musicBtn.classList.toggle('music-playing', playing);
+    musicBtn.setAttribute('aria-label', musicOpen ? 'Stop classroom music' : 'Play classroom music');
+  }
+  function loadYoutube() {
+    if (window.YT?.Player) return Promise.resolve();
+    if (musicLoad) return musicLoad;
+    musicLoad = new Promise((resolve,reject) => {
+      window.onYouTubeIframeAPIReady = resolve;
+      const script = document.createElement('script');
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.onerror = () => reject(new Error('YouTube could not load.'));
+      document.head.appendChild(script);
+    }).catch(error => { musicLoad = null; throw error; });
+    return musicLoad;
+  }
+  function stopMusic() {
+    musicOpen = false;
+    if (musicPlayer) { musicPlayer.destroy(); musicPlayer = null; }
+    if (!$('#musicPlayer')) { const div = document.createElement('div'); div.id='musicPlayer'; musicPanel.prepend(div); }
+    musicPanel.hidden = true;
+    musicBtn.setAttribute('aria-pressed','false');
+    setMusicPlaying(false);
+  }
+  async function toggleMusic() {
+    if (musicOpen) { stopMusic(); return; }
+    musicOpen = true; musicPanel.hidden = false;
+    musicBtn.setAttribute('aria-pressed','true'); setMusicPlaying(false);
+    musicStatus.textContent = 'Loading YouTube…';
+    try {
+      await loadYoutube();
+      if (!musicOpen || musicPlayer) return;
+      musicPlayer = new YT.Player('musicPlayer', {width:320,height:200,videoId:'rFZHOHl-L8A',playerVars:{autoplay:1,playsinline:1,origin:location.origin},events:{
+        onReady:event => {if(musicOpen) event.target.playVideo();},
+        onStateChange:event => {if(!musicOpen) return; setMusicPlaying(event.data === YT.PlayerState.PLAYING); musicStatus.textContent = event.data === YT.PlayerState.PLAYING ? 'Playing on YouTube' : 'Use the player to start or resume music.';},
+        onError:() => {setMusicPlaying(false); musicStatus.textContent='YouTube playback unavailable here. Use the link below.';}
+      }});
+    } catch(error) { if(musicOpen) musicStatus.textContent=error.message; }
+  }
+  musicBtn.addEventListener('click', toggleMusic);
+  document.addEventListener('visibilitychange', () => {if(document.hidden && musicOpen) stopMusic();});
 
   function ensureAudio() {
     if (audioContext) return audioContext;
@@ -209,12 +252,14 @@
   }
 
   function render() {
+    const now = new Date();
+    els.clockTime.textContent = now.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+    els.clockDate.textContent = now.toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'});
     if (!schoolConfig || !window.CALInfo) {
       syncTimerDisplay();
       return;
     }
 
-    const now = new Date();
     const snapshot = window.CALInfo.snapshot(schoolConfig, {
       dayOverride: 'auto',
       scheduleOverride: 'auto',
@@ -232,7 +277,7 @@
     els.scheduleStatus.textContent = snapshot.scheduleStatus;
     els.scheduleTime.textContent = snapshot.scheduleTime;
     els.scheduleRemaining.textContent = snapshot.scheduleRemaining;
-    els.scheduleModeLabel.textContent = snapshot.scheduleModeLabel;
+    els.dayScheduleLabel.textContent = snapshot.scheduleModeLabel.replace(/^[AB]-Day\s*·\s*/, '');
     const hasCountdown = Number.isFinite(snapshot.secondsLeft);
     els.quadrantCountdownValue.textContent = hasCountdown ? formatTimer(snapshot.secondsLeft) : '—';
     els.quadrantCountdownDetail.textContent = hasCountdown ? snapshot.scheduleStatus : snapshot.scheduleRemaining || snapshot.scheduleStatus;
@@ -297,9 +342,11 @@
   });
   els.timerToggleBtn.addEventListener('click', () => {
     unlockAudio();
+    if (!els.timerCard.hidden) resetTimer();
     setTimerVisible(els.timerCard.hidden);
   });
   els.timerCloseBtn.addEventListener('click', () => {
+    resetTimer();
     setTimerVisible(false);
     (dashboardLayout === 'quadrant' ? els.dayTimerBtn : els.timerToggleBtn).focus();
   });

@@ -20,7 +20,8 @@ const TYPE_META = {
   seat: { label: 'Seat', groupPrefix: 'seat-group' },
   door: { label: 'Door', groupPrefix: 'door' },
   desk: { label: 'Teacher Desk', groupPrefix: 'desk' },
-  projector: { label: 'Projector Screen', groupPrefix: 'screen' }
+  projector: { label: 'Projector Screen', groupPrefix: 'screen' },
+  classroom: { label: 'Classroom Object', groupPrefix: 'classroom' }
 };
 
 const state = {
@@ -29,7 +30,7 @@ const state = {
   cells: new Map(),
   selected: new Set(),
   activeTool: 'select',
-  counters: { table: 1, seat: 1, door: 1, desk: 1, projector: 1 }
+  counters: { table: 1, seat: 1, door: 1, desk: 1, projector: 1, classroom: 1 }
 };
 
 const history = { undo: [], redo: [] };
@@ -840,7 +841,8 @@ function serializeLayout() {
     seats,
     doors: groupedData('door'),
     teacherDesks: groupedData('desk'),
-    projectorScreens: groupedData('projector')
+    projectorScreens: groupedData('projector'),
+    classroomObjects: groupedData('classroom')
   };
 }
 function downloadLayout() {
@@ -901,6 +903,7 @@ function loadLayoutData(data, { recordHistory = true } = {}) {
   loadGroups(data.projectorScreens, 'projector', 'screen');
   loadGroups(data.doors, 'door', 'door');
   loadGroups(data.teacherDesks, 'desk', 'desk');
+  loadGroups(data.classroomObjects, 'classroom', 'classroom');
   (data.seats || []).forEach((seat, index) => {
     const id = seat.id || `seat-${index+1}`;
     occupy(seat.column, seat.row, { type:'seat', id, groupId:seat.groupId || id, label:seat.label || `Seat ${index+1}` });
@@ -915,7 +918,7 @@ function loadLayoutData(data, { recordHistory = true } = {}) {
   renderGrid();
 }
 function resetCounters() {
-  const maxima = { table:0, seat:0, door:0, desk:0, projector:0 };
+  const maxima = { table:0, seat:0, door:0, desk:0, projector:0, classroom:0 };
   for (const object of state.cells.values()) {
     const n = Number(object.label?.match(/\d+/)?.[0]) || 0;
     maxima[object.type] = Math.max(maxima[object.type] || 0, n);

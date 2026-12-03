@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import { toNodeHandler, fromNodeHeaders } from 'better-auth/node';
 import { auth } from './auth.js';
 import { db } from './db.js';
-import { readSchoolConfig, writeSchoolConfig, schoolConfigSummary, parseBellScheduleCsv, parseCalendarCsv } from './school-config.js';
+import { readSchoolConfig, writeSchoolConfig, schoolConfigSummary, parseBellScheduleCsv, parseCalendarCsv, schoolDateKey } from './school-config.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -15,7 +15,7 @@ const plainHttpDeployment = String(process.env.BETTER_AUTH_URL || '')
   .startsWith('http://');
 
 app.disable('x-powered-by');
-app.use(helmet({
+app.use((req,res,next) => helmet({
   // Internal-network deployments may intentionally use plain HTTP.
   // BETTER_AUTH_URL controls this automatically so HTTPS deployments
   // retain Helmet's normal HSTS and upgrade-insecure-requests behavior.
@@ -23,7 +23,8 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'"],
+      scriptSrc: req.path === '/dashboard' ? ["'self'", 'https://www.youtube.com', 'https://s.ytimg.com'] : ["'self'"],
+      frameSrc: req.path === '/dashboard' ? ["'self'", 'https://www.youtube.com'] : ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", 'data:'],
       connectSrc: ["'self'"],
@@ -35,7 +36,7 @@ app.use(helmet({
     }
   },
   crossOriginEmbedderPolicy: false
-}));
+})(req,res,next));
 
 // Better Auth must receive the request before Express parses the body.
 app.all('/api/auth/*splat', toNodeHandler(auth));
@@ -71,10 +72,17 @@ async function sessionFor(req) {
   return auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
 }
 
+function passwordChangeRequired(id) {
+  return Boolean(db.prepare('SELECT user_id FROM password_change_required WHERE user_id = ?').get(id));
+}
+function flagPasswordChange(id) {
+  db.prepare('INSERT OR IGNORE INTO password_change_required (user_id) VALUES (?)').run(id);
+}
 async function requireAuth(req, res, next) {
   try {
     const session = await sessionFor(req);
     if (!session?.user) return res.status(401).json({ error: 'Authentication required.' });
+    if (passwordChangeRequired(session.user.id)) return res.status(403).json({error:'Password change required.', code:'PASSWORD_CHANGE_REQUIRED'});
     req.authSession = session;
     next();
   } catch (error) {
@@ -98,6 +106,7 @@ async function requirePageAuth(req, res, next) {
   try {
     const session = await sessionFor(req);
     if (!session?.user) return res.redirect('/login');
+    if (passwordChangeRequired(session.user.id)) return res.redirect('/change-password');
     req.authSession = session;
     next();
   } catch {
@@ -114,8 +123,34 @@ async function requireAdminPage(req, res, next) {
 
 app.get('/login', async (req, res) => {
   const session = await sessionFor(req).catch(() => null);
-  if (session?.user) return res.redirect('/');
+  if (session?.user) return res.redirect(passwordChangeRequired(session.user.id) ? '/change-password' : '/');
   res.sendFile(path.join(publicDir, 'login.html'));
+});
+
+app.get('/change-password', async (req,res) => {
+  const session = await sessionFor(req).catch(() => null);
+  if (!session?.user) return res.redirect('/login');
+  if (!passwordChangeRequired(session.user.id)) return res.redirect('/');
+  res.setHeader('Cache-Control','no-store');
+  res.sendFile(path.join(publicDir,'change-password.html'));
+});
+
+app.post('/api/required-password-change', async (req,res) => {
+  try {
+    const session = await sessionFor(req);
+    if (!session?.user) return res.status(401).json({error:'Sign in again.'});
+    if (!passwordChangeRequired(session.user.id)) return res.status(400).json({error:'No password change required.'});
+    const {currentPassword,newPassword,confirmPassword} = req.body || {};
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 10 || newPassword !== confirmPassword || currentPassword === newPassword) return res.status(400).json({error:'Enter your temporary password and a different matching password (10+ characters).'});
+    const result = await auth.api.changePassword({body:{currentPassword,newPassword,revokeOtherSessions:true},headers:fromNodeHeaders(req.headers),asResponse:true});
+    if (!result.ok) {
+      const payload = await result.json().catch(() => ({}));
+      return res.status(400).json({error:payload.message || 'Could not change password.'});
+    }
+    db.prepare('DELETE FROM password_change_required WHERE user_id = ?').run(session.user.id);
+    for (const cookie of result.headers.getSetCookie()) res.append('Set-Cookie',cookie);
+    res.json({ok:true});
+  } catch(error) {res.status(400).json({error:'Could not change password. Verify your current password and try again.'});}
 });
 
 app.get('/', requirePageAuth, (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
@@ -209,6 +244,17 @@ app.put('/api/admin/school-config/late-start-days', requireAdmin, (req, res) => 
   res.json(schoolConfigSummary(writeSchoolConfig(config)));
 });
 
+app.put('/api/admin/school-config/special-override', requireAdmin, (req,res) => {
+  const key = req.body?.key;
+  const config = readSchoolConfig();
+  if (!['auto','twoHour','allPeriods','allPeriodsLateStart'].includes(key)) return res.status(400).json({error:'Invalid schedule type.'});
+  const date = schoolDateKey();
+  if (key !== 'auto' && (!config.calendar?.[date] || config.calendar[date].status === 'closed')) return res.status(400).json({error:'Today is not a configured school day.'});
+  if (key !== 'auto' && !config.bellSchedules?.[key]?.length) return res.status(400).json({error:'Upload bell times for this schedule first.'});
+  config.specialScheduleOverride = key === 'auto' ? null : {date,key};
+  res.json(schoolConfigSummary(writeSchoolConfig(config)));
+});
+
 app.get('/api/admin/users', requireAdmin, async (req, res) => {
   try {
     const result = await auth.api.listUsers({
@@ -230,6 +276,7 @@ app.post('/api/admin/users', requireAdmin, async (req, res) => {
       body: { name: name.trim(), email: email.trim().toLowerCase(), password, role: 'user' },
       headers: fromNodeHeaders(req.headers)
     });
+    flagPasswordChange(user.user.id);
     res.status(201).json(user);
   } catch (error) {
     res.status(error?.status || 400).json({ error: error?.message || 'Could not create user.' });
@@ -240,10 +287,13 @@ app.post('/api/admin/users/:id/password', requireAdmin, async (req, res) => {
   const { password } = req.body || {};
   if (!password || password.length < 10) return res.status(400).json({ error: 'Password must be at least 10 characters.' });
   try {
+    if (req.params.id === req.authSession.user.id) return res.status(400).json({error:'Cannot reset your own admin password here.'});
     await auth.api.setUserPassword({
       body: { userId: req.params.id, newPassword: password },
       headers: fromNodeHeaders(req.headers)
     });
+    flagPasswordChange(req.params.id);
+    await auth.api.revokeUserSessions({body:{userId:req.params.id},headers:fromNodeHeaders(req.headers)});
     res.json({ ok: true });
   } catch (error) {
     res.status(error?.status || 400).json({ error: error?.message || 'Could not reset password.' });
@@ -279,6 +329,7 @@ app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
       headers: fromNodeHeaders(req.headers)
     });
     db.prepare('DELETE FROM user_state WHERE user_id = ?').run(req.params.id);
+    db.prepare('DELETE FROM password_change_required WHERE user_id = ?').run(req.params.id);
     res.json({ ok: true });
   } catch (error) {
     res.status(error?.status || 400).json({ error: error?.message || 'Could not delete user.' });

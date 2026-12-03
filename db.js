@@ -23,6 +23,10 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_user_state_updated_at
     ON user_state(updated_at);
 
+  CREATE TABLE IF NOT EXISTS password_change_required (
+    user_id TEXT PRIMARY KEY
+  );
+
   CREATE TABLE IF NOT EXISTS school_config (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     config_json TEXT NOT NULL,
