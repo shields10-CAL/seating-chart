@@ -135,11 +135,20 @@ app.get('/change-password', async (req,res) => {
   res.sendFile(path.join(publicDir,'change-password.html'));
 });
 
+const passwordAttempts = new Map();
 app.post('/api/required-password-change', async (req,res) => {
   try {
     const session = await sessionFor(req);
     if (!session?.user) return res.status(401).json({error:'Sign in again.'});
     if (!passwordChangeRequired(session.user.id)) return res.status(400).json({error:'No password change required.'});
+    const origin = req.get('origin');
+    const configuredOrigin = new URL(process.env.BETTER_AUTH_URL || `http://localhost:${port}`).origin;
+    if (origin !== configuredOrigin) return res.status(403).json({error:'Untrusted request origin.'});
+    const now = Date.now();
+    for (const [id,entry] of passwordAttempts) if (entry.until <= now) passwordAttempts.delete(id);
+    const attempts = passwordAttempts.get(session.user.id) || {count:0,until:now+60000};
+    if (attempts.count >= 5) return res.status(429).json({error:'Too many attempts. Try again in a minute.'});
+    attempts.count++; passwordAttempts.set(session.user.id,attempts);
     const {currentPassword,newPassword,confirmPassword} = req.body || {};
     if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 10 || newPassword !== confirmPassword || currentPassword === newPassword) return res.status(400).json({error:'Enter your temporary password and a different matching password (10+ characters).'});
     const result = await auth.api.changePassword({body:{currentPassword,newPassword,revokeOtherSessions:true},headers:fromNodeHeaders(req.headers),asResponse:true});
@@ -148,6 +157,7 @@ app.post('/api/required-password-change', async (req,res) => {
       return res.status(400).json({error:payload.message || 'Could not change password.'});
     }
     db.prepare('DELETE FROM password_change_required WHERE user_id = ?').run(session.user.id);
+    passwordAttempts.delete(session.user.id);
     for (const cookie of result.headers.getSetCookie()) res.append('Set-Cookie',cookie);
     res.json({ok:true});
   } catch(error) {res.status(400).json({error:'Could not change password. Verify your current password and try again.'});}
@@ -276,7 +286,9 @@ app.post('/api/admin/users', requireAdmin, async (req, res) => {
       body: { name: name.trim(), email: email.trim().toLowerCase(), password, role: 'user' },
       headers: fromNodeHeaders(req.headers)
     });
-    flagPasswordChange(user.user.id);
+    const createdId = user.user?.id || user.id;
+    if (!createdId) throw new Error('Created account ID not returned.');
+    flagPasswordChange(createdId);
     res.status(201).json(user);
   } catch (error) {
     res.status(error?.status || 400).json({ error: error?.message || 'Could not create user.' });
@@ -288,11 +300,11 @@ app.post('/api/admin/users/:id/password', requireAdmin, async (req, res) => {
   if (!password || password.length < 10) return res.status(400).json({ error: 'Password must be at least 10 characters.' });
   try {
     if (req.params.id === req.authSession.user.id) return res.status(400).json({error:'Cannot reset your own admin password here.'});
+    flagPasswordChange(req.params.id);
     await auth.api.setUserPassword({
       body: { userId: req.params.id, newPassword: password },
       headers: fromNodeHeaders(req.headers)
     });
-    flagPasswordChange(req.params.id);
     await auth.api.revokeUserSessions({body:{userId:req.params.id},headers:fromNodeHeaders(req.headers)});
     res.json({ ok: true });
   } catch (error) {

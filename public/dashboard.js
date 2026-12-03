@@ -266,9 +266,6 @@
       fallbackDayType: 'A'
     }, now);
 
-    els.clockTime.textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    els.clockDate.textContent = now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
-
     els.dayCard.classList.toggle('a-day', snapshot.dayType === 'A');
     els.dayCard.classList.toggle('b-day', snapshot.dayType === 'B');
     els.dayCard.classList.toggle('neutral-day', !snapshot.dayType);
@@ -375,7 +372,7 @@
   try { dashboardLayout = localStorage.getItem('cal-dashboard-layout') || 'classic'; } catch {}
   setLayout(dashboardLayout);
   setTimerVisible(false);
-  syncTimerDisplay();
+  render();
   loadConfig();
   setInterval(render, 250);
   setInterval(() => loadConfig(false), 30000);

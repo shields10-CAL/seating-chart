@@ -328,6 +328,7 @@
       window.location.replace('/login');
       throw new Error('Authentication required.');
     }
+    if (response.status === 403) { window.location.replace('/change-password'); throw new Error('Password change required.'); }
     if (!response.ok) throw new Error('Could not load seating-chart data from the server.');
     const payload = await response.json();
     currentUser = payload.user || null;
@@ -348,6 +349,10 @@
       if (response.status === 401) {
         window.location.replace('/login');
         return;
+      }
+      if (response.status === 403) {
+        const error = await response.json().catch(() => ({}));
+        if (error.code === 'PASSWORD_CHANGE_REQUIRED') { window.location.replace('/change-password'); return; }
       }
       if (!response.ok) throw new Error('Server save failed.');
     }).catch(error => {
@@ -569,9 +574,9 @@
 
   function effectiveDayType(now = new Date()) {
     return window.CALInfo.effectiveDayType(schoolConfig, {
-      dayOverride: state.dayOverride,
-      scheduleOverride: state.scheduleOverride,
-      fallbackDayType: state.dayType
+      dayOverride: 'auto',
+      scheduleOverride: 'auto',
+      fallbackDayType: 'A'
     }, now);
   }
 
@@ -1778,6 +1783,7 @@
       const backtrack = index => {
         nodes++;
         if (nodes > maxNodes) return false;
+        if (ordered.length - index > normalAvailable - (used.size - fixedSeats.size - usedLow) + maxLow - usedLow) return false;
         if (index >= ordered.length) return true;
         const student = ordered[index];
         const oldSeat = currentSeatById.get(student.id);
@@ -2010,13 +2016,13 @@
   }
 
   function appendShuffleLog(cls, entry) {
-    cls.shuffleLog = [...(Array.isArray(cls.shuffleLog) ? cls.shuffleLog : []), entry].slice(-30);
+    cls.shuffleLog = [...(Array.isArray(cls.shuffleLog) ? cls.shuffleLog : []), {algorithm:'2.16.0', ...entry}].slice(-30);
   }
 
   function exportShuffleLog() {
     const cls = activeClass();
     if (!cls || !cls.shuffleLog?.length) return showToast('No shuffle diagnostics yet.');
-    downloadBlob(JSON.stringify({ format: 1, algorithm: '2.15.0', entries: cls.shuffleLog }, null, 2), 'shuffle-diagnostics.json', 'application/json');
+    downloadBlob(JSON.stringify({ format: 1, algorithm: '2.16.0', entries: cls.shuffleLog.map(entry => ({algorithm:'2.15.0', ...entry})) }, null, 2), 'shuffle-diagnostics.json', 'application/json');
   }
 
   function shuffleSeats() {
@@ -2187,9 +2193,9 @@
 
   function scheduleForNow(now) {
     return window.CALInfo.scheduleForNow(schoolConfig, {
-      dayOverride: state.dayOverride,
-      scheduleOverride: state.scheduleOverride,
-      fallbackDayType: state.dayType
+      dayOverride: 'auto',
+      scheduleOverride: 'auto',
+      fallbackDayType: 'A'
     }, now);
   }
 

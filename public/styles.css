@@ -2815,3 +2815,25 @@ body.sidebar-focus .schedule-mode,
 .chartroom-object.chartroom-classroom-object { background:#cbd5e1; border-color:#64748b; }
 .chartroom-classroom-object-label { color:#334155; }
 #legacyRosterNotice { padding:12px; background:#fff4ce; border-radius:8px; }
+
+/* 2.16 day schedule label and music controls */
+.public-dashboard-board .dashboard-day-copy { grid-column:2; min-width:0; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:12px; }
+.public-dashboard-board .day-schedule-label { font-size:1.4rem; font-size:clamp(1rem, min(2.4vw,3vh),2.1rem); font-weight:650; line-height:1.15; color:var(--muted); }
+.public-dashboard-board .schedule-card { gap:8px; }
+.public-dashboard-board .schedule-card .schedule-time { overflow-wrap:break-word; }
+.music-toggle { display:flex; align-items:center; justify-content:center; gap:8px; overflow:hidden; border-radius:999px; transition:width .25s ease; }
+.music-toggle svg { flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.music-toggle .music-bars { display:none; }
+.music-toggle.music-playing { width:104px; background:#e6efff; animation:music-glow 2s ease-in-out infinite; }
+.music-toggle.music-playing .music-bars { display:flex; align-items:center; gap:3px; height:22px; }
+.music-bars i { display:block; width:4px; height:16px; border-radius:4px; background:#0b57d0; animation:music-bounce .9s ease-in-out infinite alternate; transform-origin:center; }
+.music-bars i:nth-child(2) {animation-delay:-.3s;} .music-bars i:nth-child(3) {animation-delay:-.6s;} .music-bars i:nth-child(4) {animation-delay:-.15s;}
+@keyframes music-bounce { from {transform:scaleY(.25);} to {transform:scaleY(1);} }
+@keyframes music-glow { 0%,100% {box-shadow:0 0 6px 1px rgba(11,87,208,.20);} 50% {box-shadow:0 0 17px 5px rgba(11,87,208,.35);} }
+.dashboard-music-panel { position:absolute; top:54px; right:0; padding:12px; background:#fff; color:#172b45; box-shadow:0 6px 22px rgba(0,0,0,.2); border-radius:12px; border:1px solid #d5dce5; z-index:10; }
+.dashboard-music-panel iframe { display:block; border:0; width:320px; height:200px; min-width:200px; min-height:200px; }
+.dashboard-music-panel p { margin:8px 0; font-size:.85rem; }
+.dashboard-music-panel a { color:#0b57d0; font-size:.85rem; }
+.dashboard-layout-menu { z-index:11; }
+@media (max-width:760px) { .dashboard-music-panel iframe { width: min(320px, 76vw); } }
+@media (prefers-reduced-motion:reduce) { .music-toggle.music-playing,.music-bars i {animation:none;} .music-toggle {transition:none;} }
