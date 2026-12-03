@@ -51,7 +51,7 @@ test('dashboard starts, switches layouts and resets timer on close without overw
   const layouts=['classic','quadrant'].map(k=>({...make(k),dataset:{dashboardLayout:k}}));
   const presets=[30,60,300].map(k=>({...make(k),dataset:{addTimer:k}}));
   const doc={querySelector:s=>get(s.startsWith('#')?s.slice(1):s),querySelectorAll:s=>s.includes('data-dashboard-layout')?layouts:s.includes('data-add-timer')?presets:[],addEventListener(){},hidden:false,title:''};
-  new Function('document','window','localStorage','fetch','setInterval',source('dashboard.js'))(doc,{}, {getItem(){return null},setItem(){}},()=>Promise.resolve({ok:true,json:async()=>({schoolConfig:null})}),fn=>intervals.push(fn));
+  new Function('document','window','localStorage','fetch','setInterval',source('dashboard.js'))(doc,{}, {getItem(){return null},setItem(){}},()=>Promise.resolve({ok:true,json:async()=>({schoolConfig:null})}),(fn,ms)=>{if(ms===250)intervals.push(fn)});
   assert.ok(get('clockTime').textContent);
   layouts[1].handlers.click();
   assert.equal(get('quadrantCountdownCard').hidden,false);

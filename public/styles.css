@@ -2817,7 +2817,12 @@ body.sidebar-focus .schedule-mode,
 #legacyRosterNotice { padding:12px; background:#fff4ce; border-radius:8px; }
 
 /* 2.16 day schedule label and music controls */
-.public-dashboard-board .dashboard-day-copy { grid-column:2; min-width:0; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:12px; }
+.public-dashboard-board .day-card { display:flex; align-items:center; justify-content:flex-start; text-align:left; position:relative; }
+.public-dashboard-board .dashboard-day-copy { width:100%; min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto; column-gap:clamp(16px,2vw,30px); row-gap:12px; align-items:center; justify-items:start; }
+.public-dashboard-board .dashboard-day-copy .day-dot { grid-column:1; grid-row:1; align-self:center; justify-self:start; }
+.public-dashboard-board .dashboard-day-copy #dayLabel { grid-column:2; grid-row:1; align-self:center; justify-self:start; text-align:left; }
+.public-dashboard-board .dashboard-day-copy .day-schedule-label { grid-column:2; grid-row:2; justify-self:start; text-align:left; }
+.public-dashboard-board.quadrant-layout .dashboard-day-copy { padding-right:32px; box-sizing:border-box; }
 .public-dashboard-board .day-schedule-label { font-size:1.4rem; font-size:clamp(1rem, min(2.4vw,3vh),2.1rem); font-weight:650; line-height:1.15; color:var(--muted); }
 .public-dashboard-board .schedule-card { gap:8px; }
 .public-dashboard-board .schedule-card .schedule-time { overflow-wrap:break-word; }
@@ -2837,3 +2842,12 @@ body.sidebar-focus .schedule-mode,
 .dashboard-layout-menu { z-index:11; }
 @media (max-width:760px) { .dashboard-music-panel iframe { width: min(320px, 76vw); } }
 @media (prefers-reduced-motion:reduce) { .music-toggle.music-playing,.music-bars i {animation:none;} .music-toggle {transition:none;} }
+
+/* Music-only volume control; the official player remains visible. */
+.music-volume-row { display:flex; align-items:center; gap:10px; margin:0 0 12px; padding:2px 0; }
+.music-volume-row input { flex:1 1 0; min-width:0; height:32px; accent-color:#0b57d0; cursor:pointer; }
+.music-volume-row output { flex:0 0 44px; text-align:right; font-weight:650; font-variant-numeric:tabular-nums; }
+.music-mute-button { display:flex; align-items:center; justify-content:center; flex:0 0 40px; width:40px; height:40px; border-radius:50%; border:1px solid #d5dce5; background:#f5f7fa; color:#172b45; cursor:pointer; }
+.music-mute-button svg { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.music-mute-button [hidden] { display:none !important; }
+.music-mute-button:focus-visible,.music-volume-row input:focus-visible { outline:2px solid #0b57d0; outline-offset:2px; }

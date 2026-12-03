@@ -46,9 +46,53 @@
   let timerStarted = false;
   let dashboardLayout = 'classic';
   let musicPlayer = null, musicOpen = false, musicLoad = null;
+  let musicReady = false, musicResumeOnReturn = false, musicPlaying = false;
   const musicBtn = $('#musicToggleBtn'), musicPanel = $('#musicPanel'), musicStatus = $('#musicStatus');
+  const musicVolumeInput = $('#musicVolume'), musicVolumeValue = $('#musicVolumeValue'), musicMuteBtn = $('#musicMuteBtn');
+  let musicVolume = 100, lastAudibleVolume = 100;
+  try {
+    const saved = localStorage.getItem('cal-dashboard-music-volume');
+    if (saved !== null && saved !== '' && Number.isFinite(Number(saved))) musicVolume = Math.max(0, Math.min(100, Math.round(Number(saved))));
+    const audible = localStorage.getItem('cal-dashboard-music-audible-volume');
+    if (audible !== null && audible !== '' && Number(audible) > 0 && Number(audible) <= 100) lastAudibleVolume = Math.round(Number(audible));
+    if (musicVolume > 0) lastAudibleVolume = musicVolume;
+  } catch {}
+  function renderMusicVolume() {
+    musicVolumeInput.value = String(musicVolume);
+    musicVolumeValue.textContent = musicVolume + '%';
+    musicMuteBtn.setAttribute('aria-pressed', String(musicVolume === 0));
+    musicMuteBtn.setAttribute('aria-label', musicVolume === 0 ? 'Unmute music' : 'Mute music');
+    musicMuteBtn.title = musicVolume === 0 ? 'Unmute music' : 'Mute music';
+    $('.music-volume-waves').hidden = musicVolume === 0;
+    $('.music-muted-cross').hidden = musicVolume !== 0;
+  }
+  function setMusicVolume(value, apply = true) {
+    if (!Number.isFinite(Number(value))) return;
+    musicVolume = Math.max(0, Math.min(100, Math.round(Number(value))));
+    if (musicVolume > 0) lastAudibleVolume = musicVolume;
+    renderMusicVolume();
+    try {
+      localStorage.setItem('cal-dashboard-music-volume', String(musicVolume));
+      localStorage.setItem('cal-dashboard-music-audible-volume', String(lastAudibleVolume));
+    } catch {}
+    if (apply && musicReady && musicPlayer) {
+      musicPlayer.setVolume(musicVolume);
+      if (musicVolume === 0) musicPlayer.mute();
+      else musicPlayer.unMute();
+    }
+  }
+  musicVolumeInput.addEventListener('input', () => setMusicVolume(musicVolumeInput.value));
+  musicMuteBtn.addEventListener('click', () => setMusicVolume(musicVolume === 0 ? lastAudibleVolume : 0));
+  renderMusicVolume();
+  // Reflect volume changes made using YouTube's own player controls.
+  setInterval(() => {
+    if (!musicReady || !musicPlayer || document.hidden || document.activeElement === musicVolumeInput) return;
+    const value = musicPlayer.isMuted() ? 0 : musicPlayer.getVolume();
+    if (Number.isFinite(value) && value !== musicVolume) setMusicVolume(value, false);
+  }, 1000);
   function setMusicPlaying(playing) {
-    musicBtn.classList.toggle('music-playing', playing);
+    musicPlaying = Boolean(playing);
+    musicBtn.classList.toggle('music-playing', musicPlaying);
     musicBtn.setAttribute('aria-label', musicOpen ? 'Stop classroom music' : 'Play classroom music');
   }
   function loadYoutube() {
@@ -65,6 +109,8 @@
   }
   function stopMusic() {
     musicOpen = false;
+    musicReady = false;
+    musicResumeOnReturn = false;
     if (musicPlayer) { musicPlayer.destroy(); musicPlayer = null; }
     if (!$('#musicPlayer')) { const div = document.createElement('div'); div.id='musicPlayer'; musicPanel.prepend(div); }
     musicPanel.hidden = true;
@@ -79,15 +125,55 @@
     try {
       await loadYoutube();
       if (!musicOpen || musicPlayer) return;
-      musicPlayer = new YT.Player('musicPlayer', {width:320,height:200,videoId:'rFZHOHl-L8A',playerVars:{autoplay:1,playsinline:1,origin:location.origin},events:{
-        onReady:event => {if(musicOpen) event.target.playVideo();},
-        onStateChange:event => {if(!musicOpen) return; setMusicPlaying(event.data === YT.PlayerState.PLAYING); musicStatus.textContent = event.data === YT.PlayerState.PLAYING ? 'Playing on YouTube' : 'Use the player to start or resume music.';},
-        onError:() => {setMusicPlaying(false); musicStatus.textContent='YouTube playback unavailable here. Use the link below.';}
+      musicPlayer = new window.YT.Player('musicPlayer', {width:320,height:200,videoId:'rFZHOHl-L8A',playerVars:{autoplay:0,playsinline:1,origin:location.origin},events:{
+        onReady:event => {
+          if (!musicOpen || event.target !== musicPlayer) return;
+          musicReady = true;
+          setMusicVolume(musicVolume);
+          if (document.hidden) { musicResumeOnReturn = true; musicStatus.textContent = 'Paused while dashboard is hidden.'; }
+          else event.target.playVideo();
+        },
+        onStateChange:event => {
+          if (!musicOpen || event.target !== musicPlayer) return;
+          const playing = event.data === window.YT.PlayerState.PLAYING;
+          if (playing && document.hidden) {
+            musicResumeOnReturn = true;
+            event.target.pauseVideo();
+            setMusicPlaying(false);
+            musicStatus.textContent = 'Paused while dashboard is hidden.';
+            return;
+          }
+          setMusicPlaying(playing);
+          musicStatus.textContent = document.hidden && musicResumeOnReturn ? 'Paused while dashboard is hidden.' : playing ? 'Playing on YouTube' : 'Use the player to start or resume music.';
+        },
+        onError:event => {
+          if (!musicOpen || event.target !== musicPlayer) return;
+          musicResumeOnReturn = false;
+          setMusicPlaying(false);
+          musicStatus.textContent='YouTube playback unavailable here. Use the link below.';
+        }
       }});
     } catch(error) { if(musicOpen) musicStatus.textContent=error.message; }
   }
   musicBtn.addEventListener('click', toggleMusic);
-  document.addEventListener('visibilitychange', () => {if(document.hidden && musicOpen) stopMusic();});
+  // YouTube embedded playback requires a visible player. Retain the session,
+  // rather than destroying it, when switching away from the dashboard.
+  document.addEventListener('visibilitychange', () => {
+    if (!musicOpen || !musicReady || !musicPlayer) return;
+    if (document.hidden) {
+      const state = musicPlayer.getPlayerState();
+      musicResumeOnReturn = musicPlaying || state === window.YT.PlayerState.PLAYING || state === window.YT.PlayerState.BUFFERING;
+      if (musicResumeOnReturn) {
+        musicPlayer.pauseVideo();
+        setMusicPlaying(false);
+        musicStatus.textContent = 'Paused while dashboard is hidden.';
+      }
+    } else if (musicResumeOnReturn) {
+      musicResumeOnReturn = false;
+      musicStatus.textContent = 'Resuming music…';
+      musicPlayer.playVideo();
+    }
+  });
 
   function ensureAudio() {
     if (audioContext) return audioContext;
