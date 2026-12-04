@@ -45,19 +45,19 @@ test('priority seats are reserved when possible and fixed assignments take prece
 
 test('dashboard starts, switches layouts and resets timer on close without overwriting typed input', () => {
   const map=new Map(), intervals=[];
-  const make=id=>({id,hidden:false,value:id==='timerInput'?'5:00':'',textContent:'',dataset:{},attrs:{},handlers:{},classList:{set:new Set(),toggle(k,on){if(on===undefined)on=!this.set.has(k);on?this.set.add(k):this.set.delete(k);return on},contains(k){return this.set.has(k)}},style:{setProperty(){}},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,v){this.handlers[k]=v},focus(){},select(){},contains(){return false}});
+  const make=id=>({id,hidden:false,value:id==='timerInput'?'5:00':'',textContent:'',dataset:{},attrs:{},handlers:{},classList:{set:new Set(),toggle(k,on){if(on===undefined)on=!this.set.has(k);on?this.set.add(k):this.set.delete(k);return on},contains(k){return this.set.has(k)}},style:{setProperty(){}},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]??null},addEventListener(k,v){this.handlers[k]=v},focus(){},select(){},contains(){return false}});
   const get=id=>{if(!map.has(id))map.set(id,make(id));return map.get(id)};
   for(const m of source('dashboard.html').matchAll(/id="([\w-]+)"([^>]*?)>/g))get(m[1]).hidden=/\bhidden\b/.test(m[2]);
   const layouts=['classic','quadrant'].map(k=>({...make(k),dataset:{dashboardLayout:k}}));
   const presets=[30,60,300].map(k=>({...make(k),dataset:{addTimer:k}}));
   const doc={querySelector:s=>get(s.startsWith('#')?s.slice(1):s),querySelectorAll:s=>s.includes('data-dashboard-layout')?layouts:s.includes('data-add-timer')?presets:[],addEventListener(){},hidden:false,title:''};
-  new Function('document','window','localStorage','fetch','setInterval',source('dashboard.js'))(doc,{}, {getItem(){return null},setItem(){}},()=>Promise.resolve({ok:true,json:async()=>({schoolConfig:null})}),(fn,ms)=>{if(ms===250)intervals.push(fn)});
+  new Function('document','window','localStorage','fetch','setInterval',source('dashboard.js'))(doc,{}, {getItem(){return null},setItem(){}},()=>Promise.resolve({ok:true,json:async()=>({schoolConfig:null})}),(fn,ms)=>{if(ms===1000)intervals.push(fn)});
   assert.ok(get('clockTime').textContent);
   layouts[1].handlers.click();
   assert.equal(get('quadrantCountdownCard').hidden,false);
   get('dayTimerBtn').handlers.click();
   get('timerInput').value='2:30';
-  intervals[0]();
+  intervals[intervals.length-1]();
   assert.equal(get('timerInput').value,'2:30');
   get('timerStartBtn').handlers.click();
   assert.equal(get('timerRemaining').textContent,'2:30');
@@ -70,7 +70,7 @@ test('dashboard starts, switches layouts and resets timer on close without overw
 
 async function verifyMusicDashboard(js,html) {
   const map=new Map(), handlers={}, intervals=[], saved=new Map();
-  const make=id=>({id,hidden:false,value:id==='timerInput'?'5:00':'',textContent:'',dataset:{},attrs:{},handlers:{},classList:{set:new Set(),toggle(k,on){if(on===undefined)on=!this.set.has(k);on?this.set.add(k):this.set.delete(k);return on},contains(k){return this.set.has(k)}},style:{setProperty(){}},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,v){this.handlers[k]=v},focus(){},select(){},contains(){return false}});
+  const make=id=>({id,hidden:false,value:id==='timerInput'?'5:00':'',textContent:'',dataset:{},attrs:{},handlers:{},classList:{set:new Set(),toggle(k,on){if(on===undefined)on=!this.set.has(k);on?this.set.add(k):this.set.delete(k);return on},contains(k){return this.set.has(k)}},style:{setProperty(){}},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]??null},addEventListener(k,v){this.handlers[k]=v},focus(){},select(){},contains(){return false}});
   const get=id=>{if(!map.has(id))map.set(id,make(id));return map.get(id)};
   const check=(condition,message)=>{if(!condition)throw new Error(message)};
   for(const m of html.matchAll(/id="([\w-]+)"([^>]*?)>/g))get(m[1]).hidden=/\bhidden\b/.test(m[2]);

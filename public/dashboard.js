@@ -2,6 +2,22 @@
   const $ = selector => document.querySelector(selector);
   const $$ = selector => Array.from(document.querySelectorAll(selector));
 
+  // Older classroom displays can lose glyphs when large text nodes are
+  // repeatedly replaced. Only write when the displayed value changes.
+  function updateText(element, value) {
+    const text = String(value ?? '');
+    if (element.textContent === text) return;
+    const node = element.firstChild;
+    if (node && node.nodeType === 3 && !node.nextSibling) node.nodeValue = text;
+    else element.textContent = text;
+  }
+  function updateAttribute(element, name, value) {
+    if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+  }
+  function updateHidden(element, hidden) {
+    if (element.hidden !== hidden) element.hidden = hidden;
+  }
+
   const els = {
     board: $('.public-dashboard-board'),
     clockTime: $('#clockTime'),
@@ -269,17 +285,18 @@
       }
     }
 
-    els.timerRemaining.textContent = formatTimer(timerRemainingSeconds);
+    updateText(els.timerRemaining, formatTimer(timerRemainingSeconds));
     const total = Math.max(1, timerDurationSeconds);
     const progress = Math.max(0, Math.min(100, timerRemainingSeconds / total * 100));
-    els.timerProgressFill.style.width = `${progress}%`;
-    els.timerProgress.setAttribute('aria-valuenow', String(Math.round(progress)));
+    const width = `${progress}%`;
+    if (els.timerProgressFill.style.width !== width) els.timerProgressFill.style.width = width;
+    updateAttribute(els.timerProgress, 'aria-valuenow', String(Math.round(progress)));
 
-    els.timerSetup.hidden = timerStarted;
-    els.timerRunning.hidden = !els.timerSetup.hidden;
-    els.timerPauseIcon.textContent = timerRunning ? 'Ⅱ' : '▶';
-    els.timerPauseBtn.setAttribute('aria-label', timerRunning ? 'Pause timer' : 'Resume timer');
-    els.timerPauseBtn.disabled = timerCompleted;
+    updateHidden(els.timerSetup, timerStarted);
+    updateHidden(els.timerRunning, !timerStarted);
+    updateText(els.timerPauseIcon, timerRunning ? 'Ⅱ' : '▶');
+    updateAttribute(els.timerPauseBtn, 'aria-label', timerRunning ? 'Pause timer' : 'Resume timer');
+    if (els.timerPauseBtn.disabled !== timerCompleted) els.timerPauseBtn.disabled = timerCompleted;
   }
 
   function startTimer() {
@@ -339,8 +356,8 @@
 
   function render() {
     const now = new Date();
-    els.clockTime.textContent = now.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
-    els.clockDate.textContent = now.toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'});
+    updateText(els.clockTime, now.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}));
+    updateText(els.clockDate, now.toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'}));
     if (!schoolConfig || !window.CALInfo) {
       syncTimerDisplay();
       return;
@@ -355,25 +372,27 @@
     els.dayCard.classList.toggle('a-day', snapshot.dayType === 'A');
     els.dayCard.classList.toggle('b-day', snapshot.dayType === 'B');
     els.dayCard.classList.toggle('neutral-day', !snapshot.dayType);
-    els.dayLabel.textContent = snapshot.dayLabel;
+    updateText(els.dayLabel, snapshot.dayLabel);
 
-    els.scheduleStatus.textContent = snapshot.scheduleStatus;
-    els.scheduleTime.textContent = snapshot.scheduleTime;
-    els.scheduleRemaining.textContent = snapshot.scheduleRemaining;
-    els.dayScheduleLabel.textContent = snapshot.scheduleModeLabel.replace(/^[AB]-Day\s*·\s*/, '');
+    updateText(els.scheduleStatus, snapshot.scheduleStatus);
+    updateText(els.scheduleTime, snapshot.scheduleTime);
+    updateText(els.scheduleRemaining, snapshot.scheduleRemaining);
+    updateText(els.dayScheduleLabel, snapshot.scheduleModeLabel.replace(/^[AB]-Day\s*·\s*/, ''));
     const hasCountdown = Number.isFinite(snapshot.secondsLeft);
-    els.quadrantCountdownValue.textContent = hasCountdown ? formatTimer(snapshot.secondsLeft) : '—';
-    els.quadrantCountdownDetail.textContent = hasCountdown ? snapshot.scheduleStatus : snapshot.scheduleRemaining || snapshot.scheduleStatus;
+    updateText(els.quadrantCountdownValue, hasCountdown ? formatTimer(snapshot.secondsLeft) : '—');
+    updateText(els.quadrantCountdownDetail, hasCountdown ? snapshot.scheduleStatus : snapshot.scheduleRemaining || snapshot.scheduleStatus);
 
     if (Number.isFinite(snapshot.secondsLeft)) {
       const mins = Math.floor(snapshot.secondsLeft / 60);
       const secs = snapshot.secondsLeft % 60;
       const shortLabel = String(snapshot.titleLabel || '').replace(/^Period\s+/i, 'P');
-      document.title = `${mins}:${String(secs).padStart(2, '0')} · ${shortLabel} · CAL School Dashboard`;
+      const title = `${mins}:${String(secs).padStart(2, '0')} · ${shortLabel} · CAL School Dashboard`;
+      if (document.title !== title) document.title = title;
     } else {
-      document.title = snapshot.titleLabel
+      const title = snapshot.titleLabel
         ? `${snapshot.titleLabel} · CAL School Dashboard`
         : 'CAL School Dashboard';
+      if (document.title !== title) document.title = title;
     }
 
     syncTimerDisplay();
@@ -460,7 +479,8 @@
   setTimerVisible(false);
   render();
   loadConfig();
-  setInterval(render, 250);
+  setInterval(render, 1000);
+  setInterval(() => { if (timerRunning) syncTimerDisplay(); }, 250);
   setInterval(() => loadConfig(false), 30000);
   document.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
   document.addEventListener('keydown', unlockAudio, { once: true });
