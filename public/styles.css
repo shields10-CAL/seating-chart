@@ -2913,3 +2913,57 @@ body.sidebar-focus .schedule-mode,
     font-size: clamp(2.5rem, 12vw, 6rem);
   }
 }
+
+/* Dashboard personalization (2.17). No expensive backdrop-filter on TVs:
+   a static translucent surface keeps the photo visible with readable text. */
+.public-dashboard-board.photo-background {
+  background-position:center;
+  background-size:cover;
+  background-repeat:no-repeat;
+  background-color:#dce5ed;
+}
+.public-dashboard-board.photo-background .sidebar-card,
+.public-dashboard-board.photo-background .day-card {
+  background:rgba(255,255,255,.86);
+  background-image:linear-gradient(150deg,rgba(255,255,255,.32),rgba(255,255,255,0));
+  border:1px solid rgba(255,255,255,.82);
+  box-shadow:0 4px 20px rgba(20,34,52,.15),inset 0 1px 0 rgba(255,255,255,.9);
+}
+.public-dashboard-board.photo-background .day-card.a-day { background-color:rgba(255,232,232,.88); }
+.public-dashboard-board.photo-background .day-card.b-day { background-color:rgba(226,239,255,.88); }
+.public-dashboard-board.photo-background .public-timer-card { background-color:rgba(228,240,255,.88); }
+.public-dashboard-board.photo-background .public-dashboard-brand {
+  background:rgba(255,255,255,.90); border-radius:14px; padding:5px 12px;
+}
+#backgroundBtn svg,#agendaToggleBtn svg,.agenda-edit-button svg {
+  display:block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+}
+#backgroundBtn.background-active,#agendaToggleBtn[aria-pressed="true"] { background:#e6efff; color:#0b57d0; }
+.dashboard-background-menu { width:220px; z-index:12; }
+.public-dashboard-board.quadrant-layout .dashboard-day-copy { padding-right:0; }
+.public-dashboard-board .public-agenda-card {
+  grid-column:1; grid-row:2; min-width:0; min-height:0;
+  border-radius:clamp(22px,2.5vw,36px); padding:18px 24px;
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.agenda-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; flex:0 0 auto; }
+.agenda-edit-button { width:38px; height:38px; flex:none; }
+.agenda-preview { flex:1 1 auto; min-height:0; overflow:auto; cursor:text; font-family:Arial,Helvetica,sans-serif; font-size:1.25rem; font-size:clamp(1rem,min(2vw,3vh),2rem); line-height:1.3; color:#16181d; overflow-wrap:break-word; }
+.agenda-preview p { margin:0 0 .35em; }
+.agenda-preview h1,.agenda-preview h2,.agenda-preview h3 { font-weight:700; line-height:1.2; margin:.15em 0 .35em; }
+.agenda-preview h1 { font-size:1.45em; } .agenda-preview h2 { font-size:1.25em; } .agenda-preview h3 { font-size:1.1em; }
+.agenda-preview ul,.agenda-preview ol { margin:.2em 0 .5em; padding-left:1.4em; }
+.agenda-preview .agenda-space { height:.35em; }
+.agenda-preview .agenda-empty { color:#656b78; }
+.agenda-editor { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+.agenda-editor textarea { display:block; flex:1 1 auto; min-height:0; width:100%; resize:none; font:1.1rem/1.4 Arial,Helvetica,sans-serif; border:1px solid #a9b6c8; border-radius:10px; padding:10px; color:#16181d; background:#fff; }
+.agenda-edit-footer { display:flex; align-items:center; justify-content:space-between; margin-top:6px; font-size:.8rem; color:#526070; }
+.dashboard-personalization-status { position:absolute; bottom:5px; left:20px; right:20px; z-index:15; padding:8px 12px; border-radius:10px; background:#fff1d3; color:#573b0b; font:14px Arial,sans-serif; pointer-events:none; }
+@media (max-width:760px) {
+  .public-dashboard-board { padding-top:112px; }
+  .public-dashboard-tools { top:58px; gap:5px; }
+  .public-tool-button { width:38px; height:38px; }
+  .music-toggle.music-playing { width:84px; }
+  .public-dashboard-board .public-agenda-card { min-height:240px; }
+  .public-dashboard-board.quadrant-layout .public-agenda-card { order:3; }
+}

@@ -55,7 +55,7 @@ test('dashboard starts, switches layouts and resets timer on close without overw
   assert.ok(get('clockTime').textContent);
   layouts[1].handlers.click();
   assert.equal(get('quadrantCountdownCard').hidden,false);
-  get('dayTimerBtn').handlers.click();
+  get('timerToggleBtn').handlers.click();
   get('timerInput').value='2:30';
   intervals[intervals.length-1]();
   assert.equal(get('timerInput').value,'2:30');
@@ -64,7 +64,7 @@ test('dashboard starts, switches layouts and resets timer on close without overw
   get('timerCloseBtn').handlers.click();
   assert.equal(get('timerCard').hidden,true);
   assert.equal(get('timerSetup').hidden,false);
-  get('dayTimerBtn').handlers.click();
+  get('timerToggleBtn').handlers.click();
   assert.equal(get('timerInput').value,'2:30');
 });
 

@@ -33,7 +33,20 @@
     timerToggleBtn: $('#timerToggleBtn'),
     layoutToggleBtn: $('#layoutToggleBtn'),
     layoutMenu: $('#layoutMenu'),
-    dayTimerBtn: $('#dayTimerBtn'),
+    agendaCard: $('#agendaCard'),
+    agendaToggleBtn: $('#agendaToggleBtn'),
+    agendaPreview: $('#agendaPreview'),
+    agendaEditor: $('#agendaEditor'),
+    agendaInput: $('#agendaInput'),
+    agendaEditBtn: $('#agendaEditBtn'),
+    agendaDoneBtn: $('#agendaDoneBtn'),
+    backgroundBtn: $('#backgroundBtn'),
+    backgroundMenu: $('#backgroundMenu'),
+    backgroundFile: $('#backgroundFile'),
+    backgroundReplace: $('#backgroundReplace'),
+    backgroundRemove: $('#backgroundRemove'),
+    backgroundToggle: $('#backgroundToggle'),
+    personalizationStatus: $('#personalizationStatus'),
     quadrantCountdownCard: $('#quadrantCountdownCard'),
     quadrantCountdownValue: $('#quadrantCountdownValue'),
     quadrantCountdownDetail: $('#quadrantCountdownDetail'),
@@ -61,6 +74,189 @@
   let timerCompleted = false;
   let timerStarted = false;
   let dashboardLayout = 'classic';
+  let agendaSelected = false, agendaEditing = false, agendaText = '';
+  let background = { image: '', enabled: false };
+  let backgroundRevision = 0;
+  const agendaKey = 'cal-dashboard-agenda-v1';
+  const backgroundKey = 'cal-dashboard-background-v1';
+  function readLocal(key, fallback) {
+    try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+  }
+  function saveLocal(key, value) {
+    try { localStorage.setItem(key, value); return true; }
+    catch { return false; }
+  }
+  function personalMessage(message) {
+    updateText(els.personalizationStatus, message);
+    updateHidden(els.personalizationStatus, !message);
+  }
+  function validBackground(image) {
+    return typeof image === 'string' && image.length <= 1800000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image);
+  }
+  function renderBackground() {
+    const active = background.enabled && validBackground(background.image);
+    els.board.classList.toggle('photo-background', active);
+    els.board.style.backgroundImage = active ? 'url("' + background.image + '")' : '';
+    els.backgroundBtn.classList.toggle('background-active', active);
+    els.backgroundToggle.textContent = active ? 'Disable' : 'Enable';
+  }
+  function storeBackground(next) {
+    if (!saveLocal(backgroundKey, JSON.stringify(next))) {
+      personalMessage('Could not save the background. Browser storage may be full or disabled.');
+      return false;
+    }
+    background = next;
+    renderBackground();
+    personalMessage('');
+    return true;
+  }
+  function setBackgroundMenu(open) {
+    els.backgroundMenu.hidden = !open;
+    els.backgroundBtn.setAttribute('aria-expanded', String(open));
+  }
+  function chooseBackground() {
+    setBackgroundMenu(false);
+    els.backgroundFile.value = '';
+    els.backgroundFile.click();
+  }
+  function resizeBackground(file) {
+    return new Promise((resolve, reject) => {
+      if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type) || file.size > 25000000) {
+        reject(new Error('Choose a JPEG, PNG, WebP or GIF image under 25 MB.')); return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read the image.'));
+      reader.onload = () => {
+        const image = new Image();
+        image.onerror = () => reject(new Error('This image could not be opened.'));
+        image.onload = () => {
+          try {
+            const scale = Math.min(1, 1920 / image.width, 1080 / image.height);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(image.width * scale));
+            canvas.height = Math.max(1, Math.round(image.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+            let result = canvas.toDataURL('image/jpeg', 0.82);
+            if (result.length > 1800000) result = canvas.toDataURL('image/jpeg', 0.55);
+            if (!validBackground(result)) throw new Error('The photo is too large to save. Try a smaller image.');
+            resolve(result);
+          } catch (error) { reject(error); }
+        };
+        image.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  els.backgroundBtn.addEventListener('click', () => {
+    setLayoutMenu(false);
+    if (!background.image) chooseBackground();
+    else setBackgroundMenu(els.backgroundMenu.hidden);
+  });
+  els.backgroundReplace.addEventListener('click', chooseBackground);
+  els.backgroundRemove.addEventListener('click', () => {
+    backgroundRevision++;
+    storeBackground({ image: '', enabled: false });
+    setBackgroundMenu(false);
+  });
+  els.backgroundToggle.addEventListener('click', () => {
+    backgroundRevision++;
+    storeBackground({ ...background, enabled: !background.enabled });
+    setBackgroundMenu(false);
+  });
+  els.backgroundFile.addEventListener('change', async () => {
+    const file = els.backgroundFile.files && els.backgroundFile.files[0];
+    if (!file) return;
+    const revision = ++backgroundRevision;
+    try {
+      const image = await resizeBackground(file);
+      if (revision === backgroundRevision) storeBackground({image, enabled:true});
+    } catch (error) { if (revision === backgroundRevision) personalMessage(error.message || 'Could not load photo.'); }
+    finally { els.backgroundFile.value = ''; }
+  });
+  document.addEventListener('click', event => {
+    if (!els.backgroundMenu.hidden && !els.backgroundMenu.contains(event.target) && !els.backgroundBtn.contains(event.target)) setBackgroundMenu(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !els.backgroundMenu.hidden) {
+      setBackgroundMenu(false); els.backgroundBtn.focus();
+    }
+  });
+  try {
+    const stored = JSON.parse(readLocal(backgroundKey, '{}'));
+    if (validBackground(stored.image)) background = {image:stored.image, enabled:stored.enabled === true};
+  } catch {}
+  renderBackground();
+
+  // Intentionally small Markdown subset. Escape all user HTML before generating
+  // markup; no raw HTML, remote images, links, or script-capable attributes.
+  function renderAgendaMarkdown(source) {
+    const escape = value => value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    const inline = value => escape(value)
+      .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
+      .replace(/\*([^*\n]+)\*/g,'<em>$1</em>')
+      .replace(/\x60([^\x60\n]+)\x60/g,'<code>$1</code>');
+    let html = '', list = '';
+    function closeList() { if (list) html += '</' + list + '>'; list = ''; }
+    for (const line of String(source || '').replace(/\r\n?/g,'\n').split('\n')) {
+      const heading = line.match(/^(#{1,3})\s+(.+)$/);
+      const item = line.match(/^\s*(?:([-*])|(\d+)\.)\s+(.+)$/);
+      if (item) {
+        const kind = item[2] ? 'ol' : 'ul';
+        if (list !== kind) { closeList(); list = kind; html += '<' + kind + '>'; }
+        html += '<li>' + inline(item[3]) + '</li>';
+      } else {
+        closeList();
+        if (heading) { const tag = 'h' + heading[1].length; html += '<' + tag + '>' + inline(heading[2]) + '</' + tag + '>'; }
+        else if (line.trim()) html += '<p>' + inline(line) + '</p>';
+        else html += '<div class="agenda-space"></div>';
+      }
+    }
+    closeList();
+    return html;
+  }
+  function renderAgenda() {
+    els.agendaPreview.innerHTML = agendaText.trim() ? renderAgendaMarkdown(agendaText) : '<p class="agenda-empty">Click here to add learning targets or an agenda.</p>';
+  }
+  function saveAgenda() {
+    agendaText = els.agendaInput.value.slice(0,6000);
+    if (!saveLocal(agendaKey, agendaText)) personalMessage('Could not save class notes in this browser.');
+    else personalMessage('');
+  }
+  function beginAgendaEdit() {
+    if (agendaEditing || els.agendaCard.hidden) return;
+    agendaEditing = true;
+    els.agendaInput.value = agendaText;
+    els.agendaPreview.hidden = true;
+    els.agendaEditor.hidden = false;
+    els.agendaInput.focus();
+  }
+  function finishAgendaEdit() {
+    if (!agendaEditing) return;
+    saveAgenda();
+    agendaEditing = false;
+    renderAgenda();
+    els.agendaEditor.hidden = true;
+    els.agendaPreview.hidden = false;
+  }
+  els.agendaPreview.addEventListener('click', beginAgendaEdit);
+  els.agendaPreview.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); beginAgendaEdit(); }
+  });
+  els.agendaEditBtn.addEventListener('click', () => agendaEditing ? finishAgendaEdit() : beginAgendaEdit());
+  els.agendaDoneBtn.addEventListener('click', finishAgendaEdit);
+  els.agendaInput.addEventListener('input', saveAgenda);
+  els.agendaInput.addEventListener('blur', finishAgendaEdit);
+  els.agendaInput.addEventListener('keydown', event => {
+    if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
+      event.preventDefault(); finishAgendaEdit(); els.agendaPreview.focus();
+    }
+  });
+  agendaText = readLocal(agendaKey, '').slice(0,6000);
+  agendaSelected = readLocal('cal-dashboard-agenda-visible', '0') === '1';
+  renderAgenda();
   let musicPlayer = null, musicOpen = false, musicLoad = null;
   let musicReady = false, musicResumeOnReturn = false, musicPlaying = false;
   const musicBtn = $('#musicToggleBtn'), musicPanel = $('#musicPanel'), musicStatus = $('#musicStatus');
@@ -245,21 +441,36 @@
 
   function setTimerVisible(visible) {
     const show = Boolean(visible);
+    const quadrant = dashboardLayout === 'quadrant';
+    const showAgenda = agendaSelected && !(quadrant && show);
+    if (!showAgenda) finishAgendaEdit();
     els.timerCard.hidden = !show;
     els.board.classList.toggle('timer-visible', show);
-    els.timerToggleBtn.setAttribute('aria-pressed', show ? 'true' : 'false');
+    els.timerToggleBtn.setAttribute('aria-pressed', String(show));
     els.timerToggleBtn.setAttribute('aria-label', show ? 'Hide timer' : 'Show timer');
-    const quadrant = dashboardLayout === 'quadrant';
-    els.dayCard.hidden = quadrant && show;
-    els.dayTimerBtn.hidden = !quadrant;
-    els.timerToggleBtn.hidden = quadrant;
+    els.dayCard.hidden = showAgenda || (quadrant && show);
+    els.agendaCard.hidden = !showAgenda;
+    els.agendaToggleBtn.setAttribute('aria-pressed', String(showAgenda));
+    els.agendaToggleBtn.setAttribute('aria-label', showAgenda ? 'Show A/B day' : 'Show agenda');
+    els.agendaToggleBtn.title = showAgenda ? 'Show A/B day' : 'Show agenda';
     els.quadrantCountdownCard.hidden = !quadrant;
     els.scheduleSwapBtn.hidden = quadrant;
-    $('.timer-close-symbol').hidden = quadrant;
-    $('.timer-ab-symbol').hidden = !quadrant;
-    els.timerCloseBtn.setAttribute('aria-label', quadrant ? 'Show A/B day' : 'Hide timer');
-    els.timerCloseBtn.title = quadrant ? 'Show A/B day' : 'Hide timer';
+    els.timerToggleBtn.hidden = false;
+    els.timerCloseBtn.setAttribute('aria-label', 'Hide and reset timer');
+    els.timerCloseBtn.title = 'Hide and reset timer';
   }
+
+  els.agendaToggleBtn.addEventListener('click', () => {
+    const timerWasReplacingDay = dashboardLayout === 'quadrant' && !els.timerCard.hidden;
+    if (timerWasReplacingDay) {
+      resetTimer();
+      agendaSelected = true;
+    } else {
+      agendaSelected = !agendaSelected;
+    }
+    saveLocal('cal-dashboard-agenda-visible', agendaSelected ? '1' : '0');
+    setTimerVisible(!timerWasReplacingDay && !els.timerCard.hidden);
+  });
 
   function setLayout(layout) {
     dashboardLayout = layout === 'quadrant' ? 'quadrant' : 'classic';
@@ -422,7 +633,7 @@
     try { localStorage.setItem('cal-dashboard-schedule-swapped', swapped ? '1' : '0'); } catch {}
   });
 
-  els.layoutToggleBtn.addEventListener('click', () => setLayoutMenu(els.layoutMenu.hidden));
+  els.layoutToggleBtn.addEventListener('click', () => { setBackgroundMenu(false); setLayoutMenu(els.layoutMenu.hidden); });
   $$('[data-dashboard-layout]').forEach(button => button.addEventListener('click', () => {
     setLayout(button.dataset.dashboardLayout);
     setLayoutMenu(false);
@@ -437,11 +648,6 @@
       els.layoutToggleBtn.focus();
     }
   });
-  els.dayTimerBtn.addEventListener('click', () => {
-    unlockAudio();
-    setTimerVisible(true);
-    els.timerCloseBtn.focus();
-  });
   els.timerToggleBtn.addEventListener('click', () => {
     unlockAudio();
     if (!els.timerCard.hidden) resetTimer();
@@ -450,7 +656,7 @@
   els.timerCloseBtn.addEventListener('click', () => {
     resetTimer();
     setTimerVisible(false);
-    (dashboardLayout === 'quadrant' ? els.dayTimerBtn : els.timerToggleBtn).focus();
+    els.timerToggleBtn.focus();
   });
   els.timerStartBtn.addEventListener('click', startTimer);
   els.timerPauseBtn.addEventListener('click', toggleTimerPause);
