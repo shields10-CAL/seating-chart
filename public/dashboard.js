@@ -230,6 +230,7 @@
     agendaEditing = true;
     els.agendaInput.value = agendaText;
     els.agendaPreview.hidden = true;
+    els.agendaEditBtn.hidden = true;
     els.agendaEditor.hidden = false;
     els.agendaInput.focus();
   }
@@ -239,6 +240,7 @@
     agendaEditing = false;
     renderAgenda();
     els.agendaEditor.hidden = true;
+    els.agendaEditBtn.hidden = false;
     els.agendaPreview.hidden = false;
   }
   els.agendaPreview.addEventListener('click', beginAgendaEdit);

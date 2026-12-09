@@ -119,3 +119,74 @@ async function verifyMusicDashboard(js,html) {
 }
 
 test('music volume, mute and visible-player lifecycle', async () => verifyMusicDashboard(source('dashboard.js'),source('dashboard.html')));
+
+
+async function verifyPersonalization(js, html) {
+  const photo = 'data:image/jpeg;base64,QUJD';
+  const saved = new Map();
+  const make = id => ({id,hidden:false,value:id==='timerInput'?'5:00':'',textContent:'',innerHTML:'',dataset:{},attrs:{},handlers:{},classList:{set:new Set(),toggle(k,on){if(on===undefined)on=!this.set.has(k);on?this.set.add(k):this.set.delete(k);return on},contains(k){return this.set.has(k)}},style:{setProperty(){}},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]??null},addEventListener(k,v){this.handlers[k]=v},focus(){},select(){},click(){this.clicked=true},contains(){return false}});
+  const storage = {getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)};
+  function launch() {
+    const map = new Map();
+    const get = id=>{if(!map.has(id))map.set(id,make(id));return map.get(id)};
+    for(const m of html.matchAll(/id="([\w-]+)"([^>]*?)>/g))get(m[1]).hidden=/\bhidden\b/.test(m[2]);
+    const layouts=['classic','quadrant'].map(k=>({...make(k),dataset:{dashboardLayout:k}}));
+    const doc={querySelector:s=>get(s.startsWith('#')?s.slice(1):s),querySelectorAll:s=>s.includes('data-dashboard-layout')?layouts:[],addEventListener(){},hidden:false,title:'',createElement(tag){if(tag!=='canvas')throw new Error('Unexpected element');return {getContext:()=>({fillRect(){},drawImage(){}}),toDataURL:()=>photo}}};
+    class Reader { readAsDataURL(){this.result=photo;this.onload()} }
+    class Picture { constructor(){this.width=2400;this.height=1350} set src(value){this.onload()} }
+    new Function('document','window','localStorage','fetch','setInterval','FileReader','Image',js)(doc,{},storage,()=>Promise.resolve({ok:true,json:async()=>({schoolConfig:null})}),()=>{},Reader,Picture);
+    return {get,layouts};
+  }
+  let {get,layouts} = launch();
+  const board=()=>get('.public-dashboard-board');
+  assert.equal(board().classList.contains('photo-background'),false);
+  get('backgroundBtn').handlers.click();
+  assert.ok(get('backgroundFile').clicked);
+  get('backgroundFile').files=[{type:'image/jpeg',size:1000}];
+  await get('backgroundFile').handlers.change();
+  assert.ok(board().classList.contains('photo-background'));
+  assert.ok(board().style.backgroundImage.includes(photo));
+  assert.equal(JSON.parse(saved.get('cal-dashboard-background-v1')).enabled,true);
+  get('backgroundBtn').handlers.click();
+  assert.equal(get('backgroundMenu').hidden,false);
+  get('backgroundToggle').handlers.click();
+  assert.equal(board().classList.contains('photo-background'),false);
+  ({get,layouts}=launch());
+  assert.equal(get('backgroundToggle').textContent,'Enable');
+  get('backgroundToggle').handlers.click();
+  assert.ok(board().classList.contains('photo-background'));
+  get('backgroundRemove').handlers.click();
+  assert.equal(JSON.parse(saved.get('cal-dashboard-background-v1')).image,'');
+  assert.equal(board().classList.contains('photo-background'),false);
+  get('agendaToggleBtn').handlers.click();
+  assert.equal(get('dayCard').hidden,true);
+  assert.equal(get('agendaCard').hidden,false);
+  get('agendaPreview').handlers.click();
+  assert.equal(get('agendaEditor').hidden,false);
+  get('agendaInput').value='## Learning target\n**Practice** loops\n- Warm-up\n- <img src=x onerror=alert(1)>';
+  get('agendaInput').handlers.input();
+  get('agendaInput').handlers.blur();
+  assert.equal(get('agendaEditor').hidden,true);
+  assert.ok(get('agendaPreview').innerHTML.includes('<h2>Learning target</h2>'));
+  assert.ok(get('agendaPreview').innerHTML.includes('<strong>Practice</strong>'));
+  assert.ok(get('agendaPreview').innerHTML.includes('<ul>'));
+  assert.ok(get('agendaPreview').innerHTML.includes('&lt;img'));
+  assert.equal(get('agendaPreview').innerHTML.includes('<img'),false);
+  get('timerToggleBtn').handlers.click();
+  assert.equal(get('agendaCard').hidden,false); // Classic: timer and agenda can coexist.
+  assert.equal(get('timerCard').hidden,false);
+  layouts[1].handlers.click();
+  assert.equal(get('agendaCard').hidden,true); // Four tiles: timer replaces the same tile.
+  assert.equal(get('dayCard').hidden,true);
+  assert.equal(get('timerToggleBtn').hidden,false);
+  get('timerCloseBtn').handlers.click();
+  assert.equal(get('agendaCard').hidden,false);
+  get('agendaToggleBtn').handlers.click();
+  assert.equal(get('dayCard').hidden,false);
+  assert.equal(get('agendaCard').hidden,true);
+  get('agendaToggleBtn').handlers.click();
+  ({get,layouts}=launch());
+  assert.equal(get('agendaCard').hidden,false);
+  assert.ok(get('agendaPreview').innerHTML.includes('<h2>Learning target</h2>'));
+}
+test('dashboard local photo upload, disable/enable/remove, safe Markdown and tile switching', async () => verifyPersonalization(source('dashboard.js'), source('dashboard.html')));
