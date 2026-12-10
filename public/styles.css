@@ -3012,3 +3012,6 @@ body.sidebar-focus .schedule-mode,
   .public-dashboard-board.notes-layout .clock-time { font-size:clamp(2.5rem,12vw,6rem); }
   .agenda-help-dialog[open] { padding:16px; }
 }
+
+.agenda-help-dialog.help-fallback { box-shadow:0 0 0 100vmax rgba(22,24,29,.45),0 14px 60px rgba(0,0,0,.30); }
+.public-dashboard-board.agenda-help-open { pointer-events:none; }

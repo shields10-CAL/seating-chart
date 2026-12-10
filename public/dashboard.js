@@ -282,14 +282,30 @@
   function closeAgendaHelp() {
     const dialog = els.agendaHelpDialog;
     if (typeof dialog.close === 'function' && dialog.open) dialog.close();
-    else { dialog.removeAttribute('open'); els.agendaHelpBtn.focus(); }
+    else {
+      dialog.removeAttribute('open');
+      dialog.removeAttribute('aria-modal');
+      dialog.classList.toggle('help-fallback', false);
+      els.board.classList.toggle('agenda-help-open', false);
+      els.board.removeAttribute('aria-hidden');
+      els.board.removeAttribute('inert');
+      els.agendaHelpBtn.focus();
+    }
   }
   els.agendaHelpBtn.addEventListener('click', () => {
     finishAgendaEdit();
     const dialog = els.agendaHelpDialog;
-    if (dialog.open) return;
+    if (dialog.open || dialog.getAttribute('open') !== null) return;
     if (typeof dialog.showModal === 'function') dialog.showModal();
-    else { dialog.setAttribute('open',''); els.agendaHelpClose.focus(); }
+    else {
+      dialog.setAttribute('open','');
+      dialog.setAttribute('aria-modal','true');
+      dialog.classList.toggle('help-fallback', true);
+      els.board.classList.toggle('agenda-help-open', true);
+      els.agendaHelpClose.focus();
+      els.board.setAttribute('aria-hidden','true');
+      els.board.setAttribute('inert','');
+    }
   });
   els.agendaHelpClose.addEventListener('click', closeAgendaHelp);
   els.agendaHelpDone.addEventListener('click', closeAgendaHelp);
@@ -298,7 +314,15 @@
     if (event.target === els.agendaHelpDialog) closeAgendaHelp();
   });
   els.agendaHelpDialog.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && typeof els.agendaHelpDialog.showModal !== 'function') closeAgendaHelp();
+    const dialog = els.agendaHelpDialog;
+    if (typeof dialog.showModal === 'function') return;
+    if (event.key === 'Escape') { event.preventDefault(); closeAgendaHelp(); }
+    if (event.key === 'Tab') {
+      const items = Array.from(dialog.querySelectorAll('button, a[href]'));
+      const first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
   });
   els.agendaEditBtn.addEventListener('click', () => agendaEditing ? finishAgendaEdit() : beginAgendaEdit());
   els.agendaDoneBtn.addEventListener('click', finishAgendaEdit);
