@@ -421,15 +421,15 @@
     setMusicStatus('Loading music…');
     applyMusicVolume();
     try {
-      musicAudio.src = '/media/lofi.mp3';
+      musicAudio.src = '/media/lofi';
       // Call play directly in the click event to preserve user activation.
       // loadedmetadata arrives before audible playback on normal browsers.
       const playing = musicAudio.play();
       if (playing && typeof playing.catch === 'function') playing.catch(() => {
-        if (generation === musicGeneration && musicOpen) stopMusic('Could not play music. Check lofi.mp3 or tap the music button to retry.');
+        if (generation === musicGeneration && musicOpen) stopMusic('Could not play music. Check lofi.mp3 or lofi.webm and tap the music button to retry.');
       });
     } catch {
-      if (generation === musicGeneration && musicOpen) stopMusic('Could not play music. Check lofi.mp3 or tap the music button to retry.');
+      if (generation === musicGeneration && musicOpen) stopMusic('Could not play music. Check lofi.mp3 or lofi.webm and tap the music button to retry.');
     }
   }
   musicAudio.addEventListener('loadedmetadata', seekRandomStart);

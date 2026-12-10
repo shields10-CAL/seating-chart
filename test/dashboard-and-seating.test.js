@@ -89,7 +89,7 @@ test('native music random start, loop, mute, persistence and background playback
   assert.equal(audio.loop,true);
   assert.equal(audio.src,'');
   get('musicToggleBtn').handlers.click();
-  assert.equal(audio.src,'/media/lofi.mp3');
+  assert.equal(audio.src,'/media/lofi');
   audio.duration=36000;
   audio.handlers.loadedmetadata();
   assert.equal(audio.currentTime,9000);
@@ -245,3 +245,34 @@ async function verifyPersonalization(js, html) {
   assert.equal(get('agendaToggleBtn').hidden,false);
 }
 test('dashboard local photo upload, disable/enable/remove, safe Markdown, writing help and all three layouts', async () => verifyPersonalization(source('dashboard.js'), source('dashboard.html')));
+
+test('music endpoint selects MP3 or WebM with the correct MIME type', async () => {
+  const server=source('../server.js');
+  const body=server.slice(server.indexOf('async function resolveMusicFile()'),server.indexOf("app.get('/draw-chart'"));
+  const files=new Map();
+  const stat=async filename=>{
+    if (!files.has(filename)) throw Object.assign(new Error('not found'),{code:'ENOENT'});
+    return {size:files.get(filename),isFile:()=>true};
+  };
+  let route;
+  const app={get(paths,handler){route=handler;}};
+  new Function('stat','app',body)(stat,app);
+  async function request() {
+    const result={status:200};
+    const res={type(type){result.type=type;return this;},status(code){result.status=code;return this;},json(data){result.data=data;return this;},sendFile(filename,options,cb){result.filename=filename;result.options=options;cb();}};
+    await route({},res,error=>{throw error;});
+    return result;
+  }
+  assert.equal((await request()).status,404);
+  files.set('/app/music/lofi.webm',1234);
+  let result=await request();
+  assert.equal(result.filename,'/app/music/lofi.webm');
+  assert.equal(result.type,'audio/webm');
+  assert.equal(result.options.acceptRanges,true);
+  files.set('/app/music/lofi.mp3',4321);
+  result=await request();
+  assert.equal(result.filename,'/app/music/lofi.mp3');
+  assert.equal(result.type,'audio/mpeg');
+  files.set('/app/music/lofi.mp3',0);
+  assert.equal((await request()).filename,'/app/music/lofi.webm');
+});

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { stat } from 'node:fs/promises';
 import express from 'express';
 import helmet from 'helmet';
 import { toNodeHandler, fromNodeHeaders } from 'better-auth/node';
@@ -167,16 +168,36 @@ app.post('/api/required-password-change', async (req,res) => {
 app.get('/', requirePageAuth, (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 app.get('/dashboard', (req, res) => res.sendFile(path.join(publicDir, 'dashboard.html')));
 
-// The only public music asset. Express streams files and handles Range/HEAD
-// requests without reading the whole ten-hour track into memory.
-app.get('/media/lofi.mp3', (req, res, next) => {
-  res.sendFile('/app/music/lofi.mp3', { acceptRanges: true, cacheControl: true, maxAge: 0 }, error => {
-    if (!error) return;
-    if (res.headersSent) return next(error);
-    if (error.status === 404 || error.code === 'ENOENT') return res.status(404).json({ error: 'Classroom music file is not installed.' });
-    next(error);
-  });
+// Public classroom music: choose only the two known files in the read-only mount.
+async function resolveMusicFile() {
+  for (const [name, type] of [['lofi.mp3', 'audio/mpeg'], ['lofi.webm', 'audio/webm']]) {
+    const filename = '/app/music/' + name;
+    try {
+      const info = await stat(filename);
+      if (info.isFile() && info.size > 0) return { filename, type };
+    } catch (error) {
+      if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+    }
+  }
+  return null;
+}
+
+// Express sendFile handles HEAD and byte ranges without loading the full track.
+// Retain the old endpoint for cached dashboard scripts.
+app.get(['/media/lofi', '/media/lofi.mp3'], async (req, res, next) => {
+  try {
+    const track = await resolveMusicFile();
+    if (!track) return res.status(404).json({ error: 'Install lofi.mp3 or lofi.webm in the music directory.' });
+    res.type(track.type);
+    res.sendFile(track.filename, { acceptRanges: true, cacheControl: true, maxAge: 0 }, error => {
+      if (!error) return;
+      if (res.headersSent) return next(error);
+      if (error.status === 404 || error.code === 'ENOENT') return res.status(404).json({ error: 'Classroom music file is not installed.' });
+      next(error);
+    });
+  } catch (error) { next(error); }
 });
+
 app.get('/draw-chart', requirePageAuth, (req, res) => res.sendFile(path.join(publicDir, 'draw-chart', 'index.html')));
 app.get('/admin', requireAdminPage, (req, res) => res.sendFile(path.join(publicDir, 'admin.html')));
 
