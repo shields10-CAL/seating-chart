@@ -48,7 +48,7 @@ test('dashboard starts, switches layouts and resets timer on close without overw
   const make=id=>({id,hidden:false,value:id==='timerInput'?'5:00':'',textContent:'',dataset:{},attrs:{},handlers:{},classList:{set:new Set(),toggle(k,on){if(on===undefined)on=!this.set.has(k);on?this.set.add(k):this.set.delete(k);return on},contains(k){return this.set.has(k)}},style:{setProperty(){}},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]??null},addEventListener(k,v){this.handlers[k]=v},focus(){},select(){},contains(){return false}});
   const get=id=>{if(!map.has(id))map.set(id,make(id));return map.get(id)};
   for(const m of source('dashboard.html').matchAll(/id="([\w-]+)"([^>]*?)>/g))get(m[1]).hidden=/\bhidden\b/.test(m[2]);
-  const layouts=['classic','quadrant'].map(k=>({...make(k),dataset:{dashboardLayout:k}}));
+  const layouts=['classic','quadrant','notes'].map(k=>({...make(k),dataset:{dashboardLayout:k}}));
   const presets=[30,60,300].map(k=>({...make(k),dataset:{addTimer:k}}));
   const doc={querySelector:s=>get(s.startsWith('#')?s.slice(1):s),querySelectorAll:s=>s.includes('data-dashboard-layout')?layouts:s.includes('data-add-timer')?presets:[],addEventListener(){},hidden:false,title:''};
   new Function('document','window','localStorage','fetch','setInterval',source('dashboard.js'))(doc,{}, {getItem(){return null},setItem(){}},()=>Promise.resolve({ok:true,json:async()=>({schoolConfig:null})}),(fn,ms)=>{if(ms===1000)intervals.push(fn)});
@@ -74,7 +74,7 @@ async function verifyMusicDashboard(js,html) {
   const get=id=>{if(!map.has(id))map.set(id,make(id));return map.get(id)};
   const check=(condition,message)=>{if(!condition)throw new Error(message)};
   for(const m of html.matchAll(/id="([\w-]+)"([^>]*?)>/g))get(m[1]).hidden=/\bhidden\b/.test(m[2]);
-  const layouts=['classic','quadrant'].map(k=>({...make(k),dataset:{dashboardLayout:k}}));
+  const layouts=['classic','quadrant','notes'].map(k=>({...make(k),dataset:{dashboardLayout:k}}));
   const doc={querySelector:s=>get(s.startsWith('#')?s.slice(1):s),querySelectorAll:s=>s.includes('data-dashboard-layout')?layouts:[],addEventListener(k,fn){(handlers[k]||=[]).push(fn)},hidden:false,title:''};
   let player,options;
   class MockPlayer {
@@ -130,7 +130,7 @@ async function verifyPersonalization(js, html) {
     const map = new Map();
     const get = id=>{if(!map.has(id))map.set(id,make(id));return map.get(id)};
     for(const m of html.matchAll(/id="([\w-]+)"([^>]*?)>/g))get(m[1]).hidden=/\bhidden\b/.test(m[2]);
-    const layouts=['classic','quadrant'].map(k=>({...make(k),dataset:{dashboardLayout:k}}));
+    const layouts=['classic','quadrant','notes'].map(k=>({...make(k),dataset:{dashboardLayout:k}}));
     const doc={querySelector:s=>get(s.startsWith('#')?s.slice(1):s),querySelectorAll:s=>s.includes('data-dashboard-layout')?layouts:[],addEventListener(){},hidden:false,title:'',createElement(tag){if(tag!=='canvas')throw new Error('Unexpected element');return {getContext:()=>({fillRect(){},drawImage(){}}),toDataURL:()=>photo}}};
     class Reader { readAsDataURL(){this.result=photo;this.onload()} }
     class Picture { constructor(){this.width=2400;this.height=1350} set src(value){this.onload()} }

@@ -2967,3 +2967,48 @@ body.sidebar-focus .schedule-mode,
   .public-dashboard-board .public-agenda-card { min-height:240px; }
   .public-dashboard-board.quadrant-layout .public-agenda-card { order:3; }
 }
+
+/* 2.18: notes-focused board and Markdown writing help. */
+.notes-mini i:first-child { grid-column:1; grid-row:1 / 3; }
+.notes-mini i:nth-child(2) { grid-column:2; grid-row:1; }
+.notes-mini i:nth-child(3) { grid-column:2; grid-row:2; }
+.public-dashboard-board.notes-layout { grid-template-rows:minmax(0,1fr) minmax(0,1fr); }
+.public-dashboard-board.notes-layout .public-agenda-card { grid-column:1; grid-row:1 / 3; padding:24px 30px; }
+.public-dashboard-board.notes-layout .clock-card,
+.public-dashboard-board.notes-layout .day-card,
+.public-dashboard-board.notes-layout .public-timer-card { grid-column:2; grid-row:1; }
+.public-dashboard-board.notes-layout .quadrant-countdown-card { grid-column:2; grid-row:2; }
+.public-dashboard-board.notes-layout .clock-time { font-size:9vh; font-size:clamp(2.6rem,min(7vw,12vh),8rem); }
+.public-dashboard-board.notes-layout .agenda-preview { font-size:1.35rem; font-size:clamp(1.15rem,min(2.2vw,3.4vh),2.3rem); }
+.public-dashboard-board.notes-layout .agenda-editor textarea { font-size:1.25rem; }
+#notesDayToggleBtn { font-size:1rem; font-weight:700; white-space:nowrap; }
+#notesDayToggleBtn svg,.agenda-help-button svg { display:block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+#notesDayToggleBtn[aria-pressed="true"] { background:#e6efff; color:#0b57d0; }
+.agenda-heading-actions { display:flex; align-items:center; gap:6px; }
+.agenda-help-button { display:flex; align-items:center; gap:6px; color:#405778; background:transparent; border:0; padding:6px 8px; border-radius:8px; font-size:.85rem; font-weight:650; cursor:pointer; }
+.agenda-help-button:hover,.agenda-help-button:focus-visible { background:#e6efff; }
+.agenda-edit-footer { justify-content:flex-end; }
+.agenda-preview a,.agenda-help-dialog a { color:#064dbb; text-decoration:underline; cursor:pointer; overflow-wrap:break-word; }
+.agenda-preview a:focus-visible { outline:2px solid #064dbb; outline-offset:3px; }
+.agenda-help-dialog:not([open]) { display:none; }
+.agenda-help-dialog[open] { display:block; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); margin:0; z-index:100; width:640px; max-width:calc(100vw - 32px); max-height:85vh; overflow:auto; border:1px solid #d5dce5; border-radius:18px; background:#fff; color:#16181d; padding:24px; box-shadow:0 14px 60px rgba(0,0,0,.30); font:16px/1.4 Arial,Helvetica,sans-serif; }
+.agenda-help-dialog::backdrop { background:rgba(22,24,29,.45); }
+.agenda-help-content header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.agenda-help-content header h2 { margin:0 0 8px; font-size:1.65rem; }
+.agenda-help-content header p { margin:0 0 16px; color:#526070; }
+.agenda-help-content header button { flex:none; font-size:1.6rem; }
+.agenda-help-table { width:100%; table-layout:fixed; border-collapse:collapse; text-align:left; }
+.agenda-help-table th,.agenda-help-table td { padding:10px 6px; border-bottom:1px solid #dfe3ea; vertical-align:middle; overflow-wrap:break-word; }
+.agenda-help-table th:first-child { width:57%; }
+.agenda-help-table code { font-size:.88em; color:#273c59; white-space:normal; overflow-wrap:break-word; }
+.agenda-help-table ul,.agenda-help-table ol { margin:0; padding-left:1.3em; }
+.agenda-help-table small { display:block; color:#656b78; }
+.help-large-heading { font-size:1.4rem; } .help-medium-heading { font-size:1.2rem; }
+.agenda-help-content > button { width:100%; margin-top:8px; }
+@media (max-width:760px) {
+  .public-dashboard-board.notes-layout .public-agenda-card { order:1; min-height:360px; padding:18px; }
+  .public-dashboard-board.notes-layout .clock-card,.public-dashboard-board.notes-layout .day-card,.public-dashboard-board.notes-layout .public-timer-card { order:2; }
+  .public-dashboard-board.notes-layout .quadrant-countdown-card { order:3; min-height:220px; }
+  .public-dashboard-board.notes-layout .clock-time { font-size:clamp(2.5rem,12vw,6rem); }
+  .agenda-help-dialog[open] { padding:16px; }
+}

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#ffffff" />
   <title>CAL School Dashboard</title>
-  <link rel="stylesheet" href="/static/styles.css?v=2.17.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.18.0" />
 </head>
 <body class="public-dashboard">
   <main class="public-dashboard-board" aria-label="CAL school information dashboard">
@@ -41,13 +41,15 @@
       <div class="dashboard-layout-menu" id="layoutMenu" hidden aria-label="Dashboard layouts">
         <button type="button" data-dashboard-layout="classic" aria-pressed="true"><span class="layout-mini classic-mini"><i></i><i></i><i></i></span>Classic</button>
         <button type="button" data-dashboard-layout="quadrant" aria-pressed="false"><span class="layout-mini"><i></i><i></i><i></i><i></i></span>Four tiles</button>
+        <button type="button" data-dashboard-layout="notes" aria-pressed="false"><span class="layout-mini notes-mini"><i></i><i></i><i></i></span>Notes focus</button>
       </div>
+      <button class="icon-button public-tool-button" id="notesDayToggleBtn" type="button" title="Show A/B day" aria-label="Show A/B day" aria-pressed="false" hidden><span id="notesDaySymbol">A/B</span><svg id="notesClockSymbol" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" hidden><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg></button>
       <button class="icon-button public-tool-button" id="timerToggleBtn" type="button" aria-label="Show timer" title="Timer" aria-pressed="false">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M9 2h6M12 2v3m6 2 2-2M12 9v4l3 2"/></svg>
       </button>
     </div>
 
-    <section class="sidebar-card clock-card public-clock-card" aria-live="polite">
+    <section class="sidebar-card clock-card public-clock-card" id="clockCard" aria-live="polite">
       <div class="clock-time" id="clockTime">--:--</div>
       <div class="clock-date" id="clockDate">Loading date…</div>
     </section>
@@ -94,11 +96,11 @@
     </section>
 
     <section class="sidebar-card public-agenda-card" id="agendaCard" hidden aria-label="Class agenda">
-      <div class="agenda-heading"><span class="overline">CLASS NOTES</span><button class="icon-button agenda-edit-button" id="agendaEditBtn" type="button" title="Edit class notes" aria-label="Edit class notes"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m14 5 5 5M4 20l5-1L21 7l-5-5L4 14Z"/></svg></button></div>
-      <div id="agendaPreview" class="agenda-preview" tabindex="0" role="button" aria-label="Edit class notes"></div>
+      <div class="agenda-heading"><span class="overline">CLASS NOTES</span><div class="agenda-heading-actions"><button class="agenda-help-button" id="agendaHelpBtn" type="button" title="How to write" aria-label="How to write" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.3 1.7c-1.1 1-1.8 1.5-1.8 2.8M12 17h.01"/></svg><span>How to write</span></button><button class="icon-button agenda-edit-button" id="agendaEditBtn" type="button" title="Edit class notes" aria-label="Edit class notes"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m14 5 5 5M4 20l5-1L21 7l-5-5L4 14Z"/></svg></button></div></div>
+      <div id="agendaPreview" class="agenda-preview" tabindex="0" role="region" aria-label="Class notes. Press Enter to edit."></div>
       <div id="agendaEditor" class="agenda-editor" hidden>
         <textarea id="agendaInput" maxlength="6000" aria-label="Class notes in Markdown" placeholder="## Learning target&#10;I can...&#10;&#10;## Agenda&#10;- Warm-up&#10;- Practice"></textarea>
-        <div class="agenda-edit-footer"><span># Heading · **bold** · - list</span><button type="button" id="agendaDoneBtn" class="outlined-button">Done</button></div>
+        <div class="agenda-edit-footer"><button type="button" id="agendaDoneBtn" class="outlined-button">Done</button></div>
       </div>
     </section>
 
@@ -126,7 +128,24 @@
     <div class="public-dashboard-error" id="dashboardError" role="status" hidden></div>
   </main>
 
-  <script src="/static/info-core.js?v=2.17.0"></script>
-  <script src="/static/dashboard.js?v=2.17.0"></script>
+  <dialog id="agendaHelpDialog" class="agenda-help-dialog" aria-labelledby="agendaHelpTitle">
+    <div class="agenda-help-content">
+      <header><div><h2 id="agendaHelpTitle">How to write</h2><p>Use simple Markdown to format your class notes. Click the notes to edit; click outside or press Done to display them.</p></div><button type="button" id="agendaHelpClose" class="icon-button" aria-label="Close writing help">×</button></header>
+      <table class="agenda-help-table"><thead><tr><th scope="col">Type this</th><th scope="col">To get this</th></tr></thead><tbody>
+        <tr><td><code># Learning target</code></td><td><strong class="help-large-heading">Learning target</strong></td></tr>
+        <tr><td><code>## Agenda</code><br><code>### Warm-up</code></td><td><strong class="help-medium-heading">Agenda</strong><br><strong>Warm-up</strong></td></tr>
+        <tr><td><code>**Important**</code></td><td><strong>Important</strong></td></tr>
+        <tr><td><code>*Reminder*</code></td><td><em>Reminder</em></td></tr>
+        <tr><td><code>- Warm-up<br>- Practice</code></td><td><ul><li>Warm-up</li><li>Practice</li></ul></td></tr>
+        <tr><td><code>1. Read<br>2. Discuss</code></td><td><ol><li>Read</li><li>Discuss</li></ol></td></tr>
+        <tr><td><code>[Google Classroom](https://classroom.google.com)</code></td><td><a href="https://classroom.google.com" target="_blank" rel="noopener noreferrer">Google Classroom</a><small>Opens in a new tab</small></td></tr>
+        <tr><td><code>&#96;code&#96;</code></td><td><code>code</code></td></tr>
+      </tbody></table>
+      <p>Leave a blank line between sections for extra space. Only HTTP and HTTPS links are supported.</p>
+      <button type="button" id="agendaHelpDone" class="filled-button">Got it</button>
+    </div>
+  </dialog>
+  <script src="/static/info-core.js?v=2.18.0"></script>
+  <script src="/static/dashboard.js?v=2.18.0"></script>
 </body>
 </html>

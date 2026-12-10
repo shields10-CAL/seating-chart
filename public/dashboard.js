@@ -20,6 +20,7 @@
 
   const els = {
     board: $('.public-dashboard-board'),
+    clockCard: $('#clockCard'),
     clockTime: $('#clockTime'),
     clockDate: $('#clockDate'),
     dayCard: $('#dayCard'),
@@ -40,6 +41,13 @@
     agendaInput: $('#agendaInput'),
     agendaEditBtn: $('#agendaEditBtn'),
     agendaDoneBtn: $('#agendaDoneBtn'),
+    agendaHelpBtn: $('#agendaHelpBtn'),
+    agendaHelpDialog: $('#agendaHelpDialog'),
+    agendaHelpClose: $('#agendaHelpClose'),
+    agendaHelpDone: $('#agendaHelpDone'),
+    notesDayToggleBtn: $('#notesDayToggleBtn'),
+    notesDaySymbol: $('#notesDaySymbol'),
+    notesClockSymbol: $('#notesClockSymbol'),
     backgroundBtn: $('#backgroundBtn'),
     backgroundMenu: $('#backgroundMenu'),
     backgroundFile: $('#backgroundFile'),
@@ -74,6 +82,7 @@
   let timerCompleted = false;
   let timerStarted = false;
   let dashboardLayout = 'classic';
+  let notesShowDay = false;
   let agendaSelected = false, agendaEditing = false, agendaText = '';
   let background = { image: '', enabled: false };
   let backgroundRevision = 0;
@@ -190,14 +199,33 @@
   } catch {}
   renderBackground();
 
-  // Intentionally small Markdown subset. Escape all user HTML before generating
-  // markup; no raw HTML, remote images, links, or script-capable attributes.
+  // Small Markdown subset: tokenize raw text, escape each fragment, and
+  // never run formatting substitutions over generated HTML or URL attributes.
   function renderAgendaMarkdown(source) {
     const escape = value => value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-    const inline = value => escape(value)
-      .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
-      .replace(/\*([^*\n]+)\*/g,'<em>$1</em>')
-      .replace(/\x60([^\x60\n]+)\x60/g,'<code>$1</code>');
+    function safeLink(raw) {
+      if (!/^https?:\/\//i.test(raw) || /[\s\u0000-\u001f\u007f\\]/.test(raw)) return null;
+      try {
+        const url = new URL(raw);
+        return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname && !url.username && !url.password ? url.href : null;
+      } catch { return null; }
+    }
+    function inline(value, allowLinks = true) {
+      // One level of balanced parentheses in URLs is supported.
+      const tokens = /\x60([^\x60\n]+)\x60|\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g;
+      let output = '', cursor = 0, match;
+      while ((match = tokens.exec(value)) !== null) {
+        output += escape(value.slice(cursor, match.index));
+        if (match[1] !== undefined) output += '<code>' + escape(match[1]) + '</code>';
+        else if (match[2] !== undefined) {
+          const href = allowLinks && value[match.index - 1] !== '!' ? safeLink(match[3]) : null;
+          output += href ? '<a href="' + escape(href) + '" target="_blank" rel="noopener noreferrer">' + inline(match[2], false) + '</a>' : escape(match[0]);
+        } else if (match[4] !== undefined) output += '<strong>' + escape(match[4]) + '</strong>';
+        else output += '<em>' + escape(match[5]) + '</em>';
+        cursor = tokens.lastIndex;
+      }
+      return output + escape(value.slice(cursor));
+    }
     let html = '', list = '';
     function closeList() { if (list) html += '</' + list + '>'; list = ''; }
     for (const line of String(source || '').replace(/\r\n?/g,'\n').split('\n')) {
@@ -243,9 +271,34 @@
     els.agendaEditBtn.hidden = false;
     els.agendaPreview.hidden = false;
   }
-  els.agendaPreview.addEventListener('click', beginAgendaEdit);
+  els.agendaPreview.addEventListener('click', event => {
+    if (event && event.target && event.target.closest && event.target.closest('a')) return;
+    beginAgendaEdit();
+  });
   els.agendaPreview.addEventListener('keydown', event => {
+    if (event.target && event.target !== els.agendaPreview) return;
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); beginAgendaEdit(); }
+  });
+  function closeAgendaHelp() {
+    const dialog = els.agendaHelpDialog;
+    if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+    else { dialog.removeAttribute('open'); els.agendaHelpBtn.focus(); }
+  }
+  els.agendaHelpBtn.addEventListener('click', () => {
+    finishAgendaEdit();
+    const dialog = els.agendaHelpDialog;
+    if (dialog.open) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else { dialog.setAttribute('open',''); els.agendaHelpClose.focus(); }
+  });
+  els.agendaHelpClose.addEventListener('click', closeAgendaHelp);
+  els.agendaHelpDone.addEventListener('click', closeAgendaHelp);
+  els.agendaHelpDialog.addEventListener('close', () => els.agendaHelpBtn.focus());
+  els.agendaHelpDialog.addEventListener('click', event => {
+    if (event.target === els.agendaHelpDialog) closeAgendaHelp();
+  });
+  els.agendaHelpDialog.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && typeof els.agendaHelpDialog.showModal !== 'function') closeAgendaHelp();
   });
   els.agendaEditBtn.addEventListener('click', () => agendaEditing ? finishAgendaEdit() : beginAgendaEdit());
   els.agendaDoneBtn.addEventListener('click', finishAgendaEdit);
@@ -444,25 +497,48 @@
   function setTimerVisible(visible) {
     const show = Boolean(visible);
     const quadrant = dashboardLayout === 'quadrant';
-    const showAgenda = agendaSelected && !(quadrant && show);
+    const notes = dashboardLayout === 'notes';
+    const showAgenda = notes || (agendaSelected && !(quadrant && show));
     if (!showAgenda) finishAgendaEdit();
     els.timerCard.hidden = !show;
     els.board.classList.toggle('timer-visible', show);
     els.timerToggleBtn.setAttribute('aria-pressed', String(show));
     els.timerToggleBtn.setAttribute('aria-label', show ? 'Hide timer' : 'Show timer');
-    els.dayCard.hidden = showAgenda || (quadrant && show);
+    els.clockCard.hidden = notes && (show || notesShowDay);
+    els.dayCard.hidden = notes ? show || !notesShowDay : showAgenda || (quadrant && show);
     els.agendaCard.hidden = !showAgenda;
+    els.agendaToggleBtn.hidden = notes;
     els.agendaToggleBtn.setAttribute('aria-pressed', String(showAgenda));
     els.agendaToggleBtn.setAttribute('aria-label', showAgenda ? 'Show A/B day' : 'Show agenda');
     els.agendaToggleBtn.title = showAgenda ? 'Show A/B day' : 'Show agenda';
-    els.quadrantCountdownCard.hidden = !quadrant;
-    els.scheduleSwapBtn.hidden = quadrant;
+    els.scheduleCard.hidden = notes;
+    els.quadrantCountdownCard.hidden = !(quadrant || notes);
+    els.scheduleSwapBtn.hidden = quadrant || notes;
     els.timerToggleBtn.hidden = false;
+    els.notesDayToggleBtn.hidden = !notes;
+    // The upper-right button offers the alternative to the current readout.
+    // If a timer occupies that card, the button restores A/B day.
+    const offerClock = notesShowDay && !show;
+    els.notesDaySymbol.hidden = offerClock;
+    els.notesClockSymbol.hidden = !offerClock;
+    els.notesDayToggleBtn.setAttribute('aria-pressed', String(notesShowDay && !show));
+    els.notesDayToggleBtn.setAttribute('aria-label', offerClock ? 'Show current time' : 'Show A/B day');
+    els.notesDayToggleBtn.title = offerClock ? 'Show current time' : 'Show A/B day';
     els.timerCloseBtn.setAttribute('aria-label', 'Hide and reset timer');
     els.timerCloseBtn.title = 'Hide and reset timer';
   }
 
+  els.notesDayToggleBtn.addEventListener('click', () => {
+    if (dashboardLayout !== 'notes') return;
+    const timerWasVisible = !els.timerCard.hidden;
+    if (timerWasVisible) resetTimer();
+    notesShowDay = timerWasVisible || !notesShowDay;
+    saveLocal('cal-dashboard-notes-show-day', notesShowDay ? '1' : '0');
+    setTimerVisible(false);
+  });
+
   els.agendaToggleBtn.addEventListener('click', () => {
+    if (dashboardLayout === 'notes') return;
     const timerWasReplacingDay = dashboardLayout === 'quadrant' && !els.timerCard.hidden;
     if (timerWasReplacingDay) {
       resetTimer();
@@ -475,8 +551,9 @@
   });
 
   function setLayout(layout) {
-    dashboardLayout = layout === 'quadrant' ? 'quadrant' : 'classic';
+    dashboardLayout = ['classic','quadrant','notes'].includes(layout) ? layout : 'classic';
     els.board.classList.toggle('quadrant-layout', dashboardLayout === 'quadrant');
+    els.board.classList.toggle('notes-layout', dashboardLayout === 'notes');
     $$('[data-dashboard-layout]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.dashboardLayout === dashboardLayout)));
     setTimerVisible(!els.timerCard.hidden);
     try { localStorage.setItem('cal-dashboard-layout', dashboardLayout); } catch {}
@@ -683,6 +760,7 @@
   } catch {}
 
   try { dashboardLayout = localStorage.getItem('cal-dashboard-layout') || 'classic'; } catch {}
+  notesShowDay = readLocal('cal-dashboard-notes-show-day', '0') === '1';
   setLayout(dashboardLayout);
   setTimerVisible(false);
   render();
