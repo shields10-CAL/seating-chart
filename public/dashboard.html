@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#ffffff" />
   <title>CAL School Dashboard</title>
-  <link rel="stylesheet" href="/static/styles.css?v=2.18.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.18.1" />
 </head>
 <body class="public-dashboard">
   <main class="public-dashboard-board" aria-label="CAL school information dashboard">
@@ -19,7 +19,7 @@
 
     <div class="public-dashboard-tools" aria-label="Dashboard tools">
       <button class="icon-button public-tool-button music-toggle" id="musicToggleBtn" type="button" aria-label="Play classroom music" aria-pressed="false" title="Classroom music"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg><span class="music-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
-      <section class="dashboard-music-panel" id="musicPanel" hidden aria-label="YouTube classroom music">
+      <section class="dashboard-music-panel" id="musicPanel" hidden aria-label="Classroom music volume">
         <div class="music-volume-row">
           <button id="musicMuteBtn" class="music-mute-button" type="button" aria-label="Mute music" aria-pressed="false" title="Mute music">
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="music-volume-waves" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="music-muted-cross" d="m16 9 5 6m0-6-5 6" hidden/></svg>
@@ -27,7 +27,8 @@
           <input id="musicVolume" type="range" min="0" max="100" step="1" value="100" aria-label="Music volume" />
           <output id="musicVolumeValue" for="musicVolume">100%</output>
         </div>
-        <div id="musicPlayer"></div><p id="musicStatus" role="status">Loading YouTube…</p><a href="https://youtu.be/rFZHOHl-L8A" target="_blank" rel="noopener noreferrer">Open on YouTube</a>
+        <p id="musicStatus" role="status" hidden></p>
+        <audio id="musicAudio" preload="none" loop hidden></audio>
       </section>
       <button class="icon-button public-tool-button" id="backgroundBtn" type="button" aria-label="Dashboard background" title="Dashboard background" aria-expanded="false" aria-controls="backgroundMenu"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 7"/></svg></button>
       <input id="backgroundFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
@@ -145,7 +146,7 @@
       <button type="button" id="agendaHelpDone" class="filled-button">Got it</button>
     </div>
   </dialog>
-  <script src="/static/info-core.js?v=2.18.0"></script>
-  <script src="/static/dashboard.js?v=2.18.0"></script>
+  <script src="/static/info-core.js?v=2.18.1"></script>
+  <script src="/static/dashboard.js?v=2.18.1"></script>
 </body>
 </html>

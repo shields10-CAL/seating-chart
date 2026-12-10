@@ -12,6 +12,7 @@ services:
     volumes:
       - ../data:/app/data
       - ../backups:/app/backups
+      - ../music:/app/music:ro
     healthcheck:
       test:
         - CMD

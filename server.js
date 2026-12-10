@@ -23,8 +23,9 @@ app.use((req,res,next) => helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: req.path === '/dashboard' ? ["'self'", 'https://www.youtube.com', 'https://s.ytimg.com'] : ["'self'"],
-      frameSrc: req.path === '/dashboard' ? ["'self'", 'https://www.youtube.com'] : ["'self'"],
+      scriptSrc: ["'self'"],
+      frameSrc: ["'self'"],
+      mediaSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", 'data:'],
       connectSrc: ["'self'"],
@@ -165,6 +166,17 @@ app.post('/api/required-password-change', async (req,res) => {
 
 app.get('/', requirePageAuth, (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 app.get('/dashboard', (req, res) => res.sendFile(path.join(publicDir, 'dashboard.html')));
+
+// The only public music asset. Express streams files and handles Range/HEAD
+// requests without reading the whole ten-hour track into memory.
+app.get('/media/lofi.mp3', (req, res, next) => {
+  res.sendFile('/app/music/lofi.mp3', { acceptRanges: true, cacheControl: true, maxAge: 0 }, error => {
+    if (!error) return;
+    if (res.headersSent) return next(error);
+    if (error.status === 404 || error.code === 'ENOENT') return res.status(404).json({ error: 'Classroom music file is not installed.' });
+    next(error);
+  });
+});
 app.get('/draw-chart', requirePageAuth, (req, res) => res.sendFile(path.join(publicDir, 'draw-chart', 'index.html')));
 app.get('/admin', requireAdminPage, (req, res) => res.sendFile(path.join(publicDir, 'admin.html')));
 

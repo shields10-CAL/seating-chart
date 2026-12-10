@@ -68,58 +68,58 @@ test('dashboard starts, switches layouts and resets timer on close without overw
   assert.equal(get('timerInput').value,'2:30');
 });
 
-async function verifyMusicDashboard(js,html) {
-  const map=new Map(), handlers={}, intervals=[], saved=new Map();
+test('native music random start, loop, mute, persistence and background playback', async () => {
+  const map=new Map(), handlers={}, saved=new Map();
   const make=id=>({id,hidden:false,value:id==='timerInput'?'5:00':'',textContent:'',dataset:{},attrs:{},handlers:{},classList:{set:new Set(),toggle(k,on){if(on===undefined)on=!this.set.has(k);on?this.set.add(k):this.set.delete(k);return on},contains(k){return this.set.has(k)}},style:{setProperty(){}},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]??null},addEventListener(k,v){this.handlers[k]=v},focus(){},select(){},contains(){return false}});
   const get=id=>{if(!map.has(id))map.set(id,make(id));return map.get(id)};
-  const check=(condition,message)=>{if(!condition)throw new Error(message)};
-  for(const m of html.matchAll(/id="([\w-]+)"([^>]*?)>/g))get(m[1]).hidden=/\bhidden\b/.test(m[2]);
+  for(const m of source('dashboard.html').matchAll(/id="([\w-]+)"([^>]*?)>/g))get(m[1]).hidden=/\bhidden\b/.test(m[2]);
+  const audio=get('musicAudio');
+  Object.assign(audio,{duration:NaN,currentTime:0,paused:true,volume:1,muted:false,loop:false,src:'',error:null,
+    play(){this.paused=false;return Promise.resolve()},
+    pause(){this.paused=true;this.handlers.pause()},
+    removeAttribute(name){if(name==='src')this.src='';else delete this.attrs[name]},
+    load(){this.duration=NaN;this.currentTime=0;this.error=null;}
+  });
   const layouts=['classic','quadrant','notes'].map(k=>({...make(k),dataset:{dashboardLayout:k}}));
   const doc={querySelector:s=>get(s.startsWith('#')?s.slice(1):s),querySelectorAll:s=>s.includes('data-dashboard-layout')?layouts:[],addEventListener(k,fn){(handlers[k]||=[]).push(fn)},hidden:false,title:''};
-  let player,options;
-  class MockPlayer {
-    constructor(id,opts){player=this;options=opts;this.volume=100;this.muted=false;this.state=-1;this.destroyed=false}
-    setVolume(n){this.volume=n}
-    getVolume(){return this.volume}
-    mute(){this.muted=true}
-    unMute(){this.muted=false}
-    isMuted(){return this.muted}
-    getPlayerState(){return this.state}
-    playVideo(){this.state=1;options.events.onStateChange({target:this,data:1})}
-    pauseVideo(){this.state=2;options.events.onStateChange({target:this,data:2})}
-    destroy(){this.destroyed=true}
-  }
-  const win={YT:{Player:MockPlayer,PlayerState:{PLAYING:1,BUFFERING:3}}};
   const storage={getItem(k){return saved.get(k)??null},setItem(k,v){saved.set(k,v)}};
-  new Function('document','window','localStorage','fetch','setInterval','location',js)(doc,win,storage,()=>Promise.resolve({ok:true,json:async()=>({schoolConfig:null})}),(fn,ms)=>intervals.push({fn,ms}),{origin:'https://example.test'});
-  await get('musicToggleBtn').handlers.click();
-  options.events.onReady({target:player});
-  check(player.state===1 && get('musicToggleBtn').classList.contains('music-playing'),'start and pill');
-  get('musicVolume').value='35';
-  get('musicVolume').handlers.input();
-  check(player.volume===35 && !player.muted && get('musicVolumeValue').textContent==='35%','volume');
-  get('musicVolume').value='0';
-  get('musicVolume').handlers.input();
-  check(player.muted && player.volume===0,'mute at zero');
+  let random=.25;
+  const math=Object.create(Math);math.random=()=>random;
+  new Function('document','window','localStorage','fetch','setInterval','Math',source('dashboard.js'))(doc,{},storage,()=>Promise.resolve({ok:true,json:async()=>({schoolConfig:null})}),()=>{},math);
+  assert.equal(audio.loop,true);
+  assert.equal(audio.src,'');
+  get('musicToggleBtn').handlers.click();
+  assert.equal(audio.src,'/media/lofi.mp3');
+  audio.duration=36000;
+  audio.handlers.loadedmetadata();
+  assert.equal(audio.currentTime,9000);
+  audio.handlers.playing();
+  assert.ok(get('musicToggleBtn').classList.contains('music-playing'));
+  assert.equal(get('musicStatus').hidden,true);
+  get('musicVolume').value='35';get('musicVolume').handlers.input();
+  assert.equal(audio.volume,.35);
+  get('musicVolume').value='0';get('musicVolume').handlers.input();
+  assert.equal(audio.muted,true);
   get('musicMuteBtn').handlers.click();
-  check(!player.muted && player.volume===35,'restore audible volume');
-  player.setVolume(62);
-  intervals.find(x=>x.ms===1000).fn();
-  check(get('musicVolume').value==='62' && saved.get('cal-dashboard-music-volume')==='62','native player volume sync');
+  assert.equal(audio.muted,false);assert.equal(audio.volume,.35);
+  assert.equal(saved.get('cal-dashboard-music-volume'),'35');
   doc.hidden=true;handlers.visibilitychange.forEach(fn=>fn());
-  check(player.state===2 && !player.destroyed && !get('musicPanel').hidden,'pause when hidden without destruction');
+  assert.equal(audio.paused,false);
   doc.hidden=false;handlers.visibilitychange.forEach(fn=>fn());
-  check(player.state===1 && get('musicToggleBtn').classList.contains('music-playing'),'resume when visible');
-  player.pauseVideo();
-  doc.hidden=true;handlers.visibilitychange.forEach(fn=>fn());
-  doc.hidden=false;handlers.visibilitychange.forEach(fn=>fn());
-  check(player.state===2,'respect manual pause');
-  await get('musicToggleBtn').handlers.click();
-  check(player.destroyed && get('musicPanel').hidden && !get('musicToggleBtn').classList.contains('music-playing'),'stop and collapse');
-}
-
-test('music volume, mute and visible-player lifecycle', async () => verifyMusicDashboard(source('dashboard.js'),source('dashboard.html')));
-
+  assert.equal(audio.paused,false);
+  audio.currentTime=0;audio.handlers.playing();
+  assert.equal(audio.currentTime,0); // native loop never re-randomizes
+  layouts[2].handlers.click();assert.equal(audio.paused,false);
+  get('musicToggleBtn').handlers.click();
+  assert.equal(audio.paused,true);assert.equal(audio.src,'');assert.equal(get('musicPanel').hidden,true);
+  random=.75;get('musicToggleBtn').handlers.click();
+  audio.duration=36000;audio.handlers.loadedmetadata();
+  assert.equal(audio.currentTime,27000);
+  audio.error={code:2};audio.handlers.error();
+  assert.equal(audio.paused,true);assert.equal(get('musicPanel').hidden,false);
+  assert.ok(get('musicStatus').textContent.includes('Music unavailable'));
+  get('musicToggleBtn').handlers.click();assert.equal(audio.paused,false);
+});
 
 async function verifyPersonalization(js, html) {
   const photo = 'data:image/jpeg;base64,QUJD';

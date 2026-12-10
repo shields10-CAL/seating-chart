@@ -2836,14 +2836,11 @@ body.sidebar-focus .schedule-mode,
 @keyframes music-bounce { from {transform:scaleY(.25);} to {transform:scaleY(1);} }
 @keyframes music-glow { 0%,100% {box-shadow:0 0 6px 1px rgba(11,87,208,.20);} 50% {box-shadow:0 0 17px 5px rgba(11,87,208,.35);} }
 .dashboard-music-panel { position:absolute; top:54px; right:0; padding:12px; background:#fff; color:#172b45; box-shadow:0 6px 22px rgba(0,0,0,.2); border-radius:12px; border:1px solid #d5dce5; z-index:10; }
-.dashboard-music-panel iframe { display:block; border:0; width:320px; height:200px; min-width:200px; min-height:200px; }
 .dashboard-music-panel p { margin:8px 0; font-size:.85rem; }
-.dashboard-music-panel a { color:#0b57d0; font-size:.85rem; }
 .dashboard-layout-menu { z-index:11; }
-@media (max-width:760px) { .dashboard-music-panel iframe { width: min(320px, 76vw); } }
 @media (prefers-reduced-motion:reduce) { .music-toggle.music-playing,.music-bars i {animation:none;} .music-toggle {transition:none;} }
 
-/* Music-only volume control; the official player remains visible. */
+/* Native audio music-only volume control. */
 .music-volume-row { display:flex; align-items:center; gap:10px; margin:0 0 12px; padding:2px 0; }
 .music-volume-row input { flex:1 1 0; min-width:0; height:32px; accent-color:#0b57d0; cursor:pointer; }
 .music-volume-row output { flex:0 0 44px; text-align:right; font-weight:650; font-variant-numeric:tabular-nums; }
@@ -3015,3 +3012,9 @@ body.sidebar-focus .schedule-mode,
 
 .agenda-help-dialog.help-fallback { box-shadow:0 0 0 100vmax rgba(22,24,29,.45),0 14px 60px rgba(0,0,0,.30); }
 .public-dashboard-board.agenda-help-open { pointer-events:none; }
+
+/* 2.18.1: no video, only compact volume controls. */
+.dashboard-music-panel { width:280px; max-width:calc(100vw - 32px); box-sizing:border-box; }
+.dashboard-music-panel .music-volume-row { margin:0; }
+.dashboard-music-panel #musicStatus { margin:8px 0 0; }
+.dashboard-music-panel audio { display:none; }
